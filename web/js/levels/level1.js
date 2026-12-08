@@ -16,7 +16,7 @@ export default {
     p: { floor: 2.2, ceil: 7, ftex: 'crateTop', ctex: 'ceilDark', amb: 0.2, side: 'crate' },
     T: { floor: 3.2, ceil: 7, ftex: 'truckTop', ctex: 'ceilDark', amb: 0.2, side: 'truck' },
     o: { floor: 0, ceil: 3, ftex: 'floorCarpet', ctex: 'ceilTile', amb: 0.3 },
-    k: { floor: 0, ceil: 3, ftex: 'floorPlate', ctex: 'ceilDark', amb: 0.08 },
+    k: { floor: 0, ceil: 3, ftex: 'floorPlate', ctex: 'ceilDark', amb: 0.14 },
     f: { floor: 1.2, ceil: 4, ftex: 'floorPlate', ctex: 'ceilDark', amb: 0.16 },
     x: { floor: 1.2, ceil: 4.5, ftex: 'floorTile', ctex: 'ceilTile', amb: 0.22 },
     l: { floor: 1.2, ceil: 3.4, ftex: 'floorLift', ctex: 'ceilTile', amb: 0.3, exit: true },

@@ -115,7 +115,7 @@ export class Level {
   // light level for sprites standing at a point (cached per cell)
   spriteLight(x, z) {
     const c = this.at(x, z);
-    if (!c.sl) { const o = [0, 0, 0]; this.light(c.x + 0.5, c.floor + 1.0, c.z + 0.5, o); c.sl = Math.min(1.25, 0.3 * o[0] + 0.59 * o[1] + 0.11 * o[2] + 0.06); }
+    if (!c.sl) { const o = [0, 0, 0]; this.light(c.x + 0.5, c.floor + 1.0, c.z + 0.5, o); c.sl = Math.min(1.25, Math.max(0.3, 0.3 * o[0] + 0.59 * o[1] + 0.11 * o[2] + 0.08)); }   // sprites never sink into pure black
     return c.sl;
   }
 

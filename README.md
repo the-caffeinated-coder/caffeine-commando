@@ -4,6 +4,8 @@ A retro first-person shooter for phones and browsers: real 3D levels with pixel 
 
 **Status: Episode 1, Level 1 (Loading Dock) playable.** Five levels are planned; levels 2–5 and the boss come next.
 
+**Play it in your browser:** https://the-caffeinated-coder.github.io/caffeine-commando/ (the landing page in `site/`, with the game from `web/` under `/play/`, published by `.github/workflows/pages.yml`).
+
 ## Play it locally
 
 Plain HTML and JavaScript modules in `web/`, no build step. Modules need to be served over HTTP:

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caffeine Commando</title>
+<meta name="description" content="A free, open-source retro first-person shooter. Clear the bugs out of a data centre on the night shift. Plays in your browser, no install, no ads, no tracking.">
+<meta name="theme-color" content="#07080a">
+<link rel="canonical" href="https://the-caffeinated-coder.github.io/caffeine-commando/">
+<link rel="icon" href="img/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Caffeine Commando">
+<meta property="og:description" content="A retro first-person shooter you play in the browser. Free and open source.">
+<meta property="og:url" content="https://the-caffeinated-coder.github.io/caffeine-commando/">
+<meta property="og:image" content="https://the-caffeinated-coder.github.io/caffeine-commando/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Caffeine Commando · MIT License · (c) 2026 Charles Kase · Press Start 2P font (OFL) -->
+<style>
+/* VOICE occasion: a game's home page, played on the spot
+   IDEA the game's own night-shift data centre: dark steel, amber light, dock hazard stripes, the exit lift's floor buttons
+   PICTURE the playable game itself in a steel bezel, posed on a real frame of play with PRESS START over it
+   COLOUR near-black #07080a, warm ink #f2ead8, amber #ffd23a, cream #ecc285, cyan #3fd0e4 for links, red #ff5a4a for danger
+   TYPE Press Start 2P (the in-game font) for headings and buttons + system sans for reading
+   LAYOUT laptop: title left, buttons right, then the screen with a level panel beside it; phone: title, screen, buttons, panel */
+@font-face{font-family:'PS2P';src:url('play/fonts/press-start-2p-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:dark;--bg:#07080a;--steel:#15181d;--steel2:#22262d;--edge:#3a4049;--ink:#f2ead8;--dim:#9aa3ad;--amber:#ffd23a;--cream:#ecc285;--cyan:#3fd0e4;--red:#ff5a4a;--px:'PS2P',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;overflow-x:clip}
+img{max-width:100%}
+.px{image-rendering:pixelated;image-rendering:crisp-edges}
+a{color:var(--cyan)}
+a:hover{color:var(--amber)}
+h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1.3;margin:0;-webkit-font-smoothing:none}
+h1{font-size:32px;color:var(--amber);text-shadow:3px 3px 0 #3f2816,6px 6px 0 #000}
+h2{font-size:24px;color:var(--amber);text-shadow:3px 3px 0 #000;margin-bottom:12px}
+h3{font-size:16px;color:var(--cream)}
+p{margin:0 0 1em;max-width:66ch}
+.wrap{max-width:1240px;margin-inline:auto}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hazard{height:10px;background:repeating-linear-gradient(-45deg,#dca100 0 12px,#111 12px 24px)}
+.btn{font-family:var(--px);font-size:12px;line-height:1.4;color:var(--ink);background:var(--steel);border:2px solid #000;box-shadow:inset -3px -3px 0 #2d323a,inset 3px 3px 0 #4a515c;padding:12px 14px;min-height:44px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover,.btn:focus-visible{color:var(--amber);background:#3f2816;outline:none}
+.btn.go{color:#1c120b;background:var(--amber);box-shadow:inset -3px -3px 0 #a87200,inset 3px 3px 0 #fff2d9}
+.btn.go:hover,.btn.go:focus-visible{background:#fff2d9;color:#1c120b}
+.lede{color:var(--dim);margin:12px 0 0;max-width:860px}
+/* nav */
+nav{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px;border-bottom:2px solid var(--steel2)}
+nav .mark{font-family:var(--px);font-size:12px;color:var(--amber);text-decoration:none;margin-right:auto}
+nav a:not(.mark){color:var(--ink);text-decoration:none;font-size:15px}
+nav a:not(.mark):hover{color:var(--amber)}
+/* first screen */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title acts" "stage stage";gap:20px 32px;align-items:end;padding-top:28px}
+.title{grid-area:title}
+.acts{grid-area:acts;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.stage{grid-area:stage;display:grid;grid-template-columns:min(calc(100% - 260px),max(480px,calc((100vh - 300px) * 16 / 9))) minmax(0,1fr);grid-template-columns:min(calc(100% - 260px),max(480px,calc((100svh - 300px) * 16 / 9))) minmax(0,1fr);border:2px solid #000;background:var(--steel);box-shadow:inset 0 0 0 2px var(--edge)}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-right:2px solid #000;overflow:hidden}
+.screen>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.screen.on>img,.screen.on>.start{display:none}
+.start{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.start .btn{font-size:16px;padding:16px 22px}
+.start small{font-size:14px;color:var(--ink);background:rgba(7,8,10,.8);padding:4px 10px}
+.screen:fullscreen{border:0;aspect-ratio:auto;width:100vw;height:100vh}
+.screen:-webkit-full-screen{border:0;width:100vw;height:100vh}
+.panel{padding:18px;display:flex;flex-direction:column;gap:16px;font-size:15px}
+.panel .tag{font-family:var(--px);font-size:12px;color:var(--cyan)}
+.panel dl{display:grid;grid-template-columns:auto auto;gap:6px 12px;margin:0}
+.panel dt{color:var(--dim)}
+.panel dd{margin:0;text-align:right;color:var(--amber);font-variant-numeric:tabular-nums;white-space:nowrap}
+.panel .keys{color:var(--dim);line-height:1.7;margin-top:auto}
+.panel .keys b{color:var(--cream);font-weight:600}
+.note{color:var(--dim);font-size:15px;margin-top:14px}
+/* level 1 */
+.lv{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.fig{background:var(--steel);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--steel2);padding:14px}
+.fig b{display:block;font-family:var(--px);font-size:24px;color:var(--amber);font-weight:400;margin-bottom:8px}
+.fig span{color:var(--dim);font-size:15px}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.shots figure{margin:0}
+.shots img{display:block;width:100%;aspect-ratio:569/320;border:2px solid #000;background:#000}
+.shots figcaption{font-size:14px;color:var(--dim);padding-top:6px}
+/* bestiary */
+.alt{background:#0d0f12;border-block:2px solid var(--steel2)}
+.bugs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.bug{display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--steel);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--steel2)}
+.spec{display:flex;align-items:flex-end;justify-content:center;padding:20px 10px 14px;background:linear-gradient(#0f1114 0 78%,#22262d 78%);border-right:2px solid #000;min-height:190px}
+.bug .txt{padding:16px 18px;font-size:15px}
+.bug .txt p{margin:8px 0 10px}
+.stat{display:flex;flex-wrap:wrap;gap:6px}
+.stat span{font-size:13px;font-weight:600;color:var(--cream);background:#2b1b10;border:1px solid #56371d;padding:2px 8px;white-space:nowrap}
+.soon{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.soon div{border:2px dashed var(--edge);padding:14px;font-size:14px;color:var(--dim)}
+.soon b{display:block;font-family:var(--px);font-size:12px;font-weight:400;color:var(--ink);margin-bottom:8px;line-height:1.5}
+/* arsenal */
+.guns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+.gun{background:var(--steel);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--steel2);display:flex;flex-direction:column}
+.gun .slot{position:relative;height:220px;display:flex;align-items:flex-end;justify-content:center;background:radial-gradient(ellipse at 50% 100%,#3f2816,#0f1114 70%);border-bottom:2px solid #000;overflow:hidden}
+.gun .slot i{position:absolute;left:10px;top:10px;font:normal 16px var(--px);color:var(--amber)}
+.gun .slot em{font:normal 12px/1.6 var(--px);color:var(--dim);align-self:center;text-align:center}
+.gun .txt{padding:14px 16px;font-size:15px}
+.gun .txt p{margin:6px 0 0}
+.gun.locked{opacity:.7}
+.picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.picks div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;text-align:center;background:var(--steel);border:2px solid #000;padding:14px 10px;font-size:14px}
+.picks img{flex:none}
+.picks b{display:block;color:var(--amber);font-weight:600}
+/* episode */
+.ep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.lift{background:linear-gradient(#2d323a,#181b20);border:2px solid #000;box-shadow:inset 0 0 0 2px #4a515c;padding:18px;display:grid;gap:10px}
+.lift div{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:14px;font-size:15px}
+.lift i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:normal 16px var(--px);color:var(--dim);background:#0f1114;border:2px solid #000;box-shadow:inset 0 0 0 3px #3a4049}
+.lift .on i{color:#1c120b;background:var(--amber);box-shadow:inset 0 0 0 3px #a87200,0 0 14px rgba(255,210,58,.35)}
+.lift b{display:block;font-weight:600;color:var(--ink)}
+.lift span{color:var(--dim);font-size:14px}
+.lift em{font:normal 12px var(--px);color:var(--dim);white-space:nowrap}
+.lift .on em{color:var(--amber)}
+.diff{display:grid;gap:10px;margin-top:20px}
+.diff div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;background:var(--steel);border:2px solid #000;padding:12px 14px;font-size:15px}
+.diff b{font:normal 12px/1.8 var(--px);color:var(--cream)}
+.diff span{color:var(--dim)}
+.diff strong{grid-row:span 2;align-self:center;font:normal 16px var(--px);color:var(--amber);text-align:right;white-space:nowrap}
+/* controls */
+.ctl{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--steel2);vertical-align:top}
+th{font:normal 12px var(--px);color:var(--cream)}
+td:first-child{color:var(--dim);white-space:nowrap}
+kbd{font:600 13px ui-monospace,monospace;color:var(--ink);background:var(--steel2);border:1px solid var(--edge);border-bottom-width:2px;padding:1px 6px}
+.box{background:var(--steel);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--steel2);padding:18px;font-size:15px}
+.box h3{margin-bottom:10px}
+.box ul{margin:0;padding-left:20px}
+.box li{margin-bottom:6px}
+code{font:14px ui-monospace,monospace;color:var(--cream);overflow-wrap:anywhere}
+footer{border-top:2px solid var(--steel2);font-size:15px;color:var(--dim)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline}
+footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
+@media(min-width:1100px){h1{font-size:40px}}
+@media(max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)}.screen{border-right:0;border-bottom:2px solid #000}.panel{flex-direction:row;flex-wrap:wrap;gap:16px 28px}.panel .keys{margin-top:0}.guns{grid-template-columns:repeat(2,minmax(0,1fr))}.soon{grid-template-columns:repeat(2,minmax(0,1fr))}.bugs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.lv,.ep,.ctl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){h1{font-size:24px}h2{font-size:16px}.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "stage" "acts"}.acts{justify-content:flex-start}.start{top:50%;transform:translate(-50%,-50%)}.start small{display:none}.start .btn{font-size:12px;padding:12px 16px}.bug{grid-template-columns:minmax(0,1fr)}.spec{border-right:0;border-bottom:2px solid #000;min-height:150px}.picks{grid-template-columns:minmax(0,1fr)}.picks div{flex-direction:row;justify-content:flex-start;text-align:left;padding:10px 14px}.picks img{width:auto;height:44px}.shots{grid-template-columns:minmax(0,1fr)}nav a:not(.mark){font-size:14px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:14px}th,td{padding:8px 6px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="hazard"></div>
+<header class="band" style="padding-block:0">
+  <nav class="wrap" aria-label="Sections">
+    <a class="mark" href="#play">CAFFEINE COMMANDO</a>
+    <a href="#level">Level 1</a><a href="#bugs">Bugs</a><a href="#arsenal">Arsenal</a><a href="#episode">Episode 1</a><a href="#controls">Controls</a>
+    <a href="https://github.com/the-caffeinated-coder/caffeine-commando">Source</a>
+  </nav>
+</header>
+
+<main>
+<section id="play" class="band" style="padding-top:0">
+  <div class="wrap top">
+    <div class="title">
+      <h1>CAFFEINE COMMANDO</h1>
+      <p class="lede">A retro first-person shooter. You're on the night shift in a data centre full of bugs, armed with a pistol and whatever the break room left behind. Free, open source, and it plays right here.</p>
+    </div>
+    <div class="acts">
+      <button class="btn go" id="fs" type="button">Full screen</button>
+      <a class="btn" href="play/" target="_blank" rel="noopener">New tab</a>
+      <a class="btn" href="https://github.com/the-caffeinated-coder/caffeine-commando">Source</a>
+    </div>
+    <div class="stage">
+      <div class="screen" id="screen">
+        <img class="px" src="img/shot-dock-fire.png" alt="The loading dock: a Web Crawler aims its laser while the Single Shot fires" width="569" height="320">
+        <div class="start">
+          <button class="btn go" id="start" type="button">PRESS START</button>
+          <small>Click in the game to aim with the mouse. Esc frees it.</small>
+        </div>
+      </div>
+      <aside class="panel" aria-label="Now playing">
+        <div>
+          <div class="tag">NOW ON THE FLOOR</div>
+          <h3 style="margin-top:8px">Episode 1: Night Shift</h3>
+          <div style="color:var(--dim)">Level 1 of 5: Loading Dock</div>
+        </div>
+        <dl>
+          <dt>Bugs (Regular)</dt><dd>23</dd>
+          <dt>Secrets</dt><dd>1</dd>
+          <dt>Par time</dt><dd>3:00</dd>
+          <dt>Price</dt><dd>Free</dd>
+        </dl>
+        <div class="keys"><b>WASD</b> move · <b>mouse</b> aim · <b>click</b> fire · <b>1 2 Q</b> weapons · <b>P</b> pause<br>On a phone: left thumb moves, right thumb aims, fire is automatic.</div>
+      </aside>
+    </div>
+  </div>
+  <p class="wrap note">Needs a browser with WebGL 2: Chrome, Brave, Edge, Firefox or Safari. No install, no account, no ads, no tracking.</p>
+</section>
+
+<section id="level" class="band">
+  <div class="wrap lv">
+    <div>
+      <h2>Level 1: Loading Dock</h2>
+      <p>The shift starts at the trucks. Work your way through the dock, the freight office and the stores, find the red access badge, and ride the lift up to the server hall. A fixed number of bugs per level, so the room stays clear once you've cleared it.</p>
+      <p>Pick up the French Press and something in the office will notice.</p>
+      <div class="figs">
+        <div class="fig"><b>15/23/27</b><span>bugs on Decaf, Regular and Espresso</span></div>
+        <div class="fig"><b>3:00</b><span>par time on the score screen</span></div>
+        <div class="fig"><b>1</b><span>secret wall that looks a little different. Push it.</span></div>
+        <div class="fig"><b>1</b><span>red badge door between you and the lift</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <figure><img class="px" src="img/shot-dock-fire.png" alt="Firing the Single Shot at a Web Crawler on the dock" loading="lazy" width="569" height="320"><figcaption>Single Shot against a Crawler on the dock.</figcaption></figure>
+      <figure><img class="px" src="img/shot-crawler.png" alt="A Web Crawler on a ledge with its targeting laser on the player" loading="lazy" width="569" height="320"><figcaption>Red laser means it's about to leap.</figcaption></figure>
+      <figure><img class="px" src="img/shot-office.png" alt="A Glitch lunging at the player in the freight office, French Press raised" loading="lazy" width="569" height="320"><figcaption>The freight office, right after the trap springs.</figcaption></figure>
+      <figure><img class="px" src="img/shot-lobby.png" alt="A Web Crawler among server racks near the exit lift" loading="lazy" width="569" height="320"><figcaption>Server racks by the exit lift.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="bugs" class="band alt">
+  <div class="wrap">
+    <h2>Bugs</h2>
+    <p>Bugs sleep until they see you or hear a shot nearby, then come for you by the shortest route, opening doors on the way.</p>
+    <div class="bugs">
+      <article class="bug">
+        <div class="spec"><img class="px" src="img/glitch.png" alt="Glitch sprite" width="172" height="92"></div>
+        <div class="txt"><h3>Glitch</h3><p>Small, fast and never alone. It runs straight at you and bites. One or two pistol shots each, but they arrive in packs.</p><div class="stat"><span>3 HP</span><span>Fast</span><span>Melee</span></div></div>
+      </article>
+      <article class="bug">
+        <div class="spec"><img class="px" src="img/crawler.png" alt="Web Crawler sprite" width="188" height="124"></div>
+        <div class="txt"><h3>Web Crawler</h3><p>Paints you with a red laser, then leaps. The landing sends out a shockwave, so keep moving when you see the dot. Up close it just strikes.</p><div class="stat"><span>24 HP</span><span>Leap attack</span><span>Area damage</span></div></div>
+      </article>
+    </div>
+    <div class="soon">
+      <div><b>POP-UP</b>Coming in Episode 1.</div>
+      <div><b>MEMORY LEAK</b>Coming in Episode 1.</div>
+      <div><b>RACE CONDITION</b>Coming in Episode 1.</div>
+      <div><b>LEGACY MONOLITH</b>The boss of the Legacy Vault.</div>
+    </div>
+  </div>
+</section>
+
+<section id="arsenal" class="band">
+  <div class="wrap">
+    <h2>Arsenal</h2>
+    <p>Four weapons in Episode 1. Two are on the floor now; switch with the number keys, Q, the mouse wheel, or a tap on the ammo panel.</p>
+    <div class="guns">
+      <article class="gun"><div class="slot"><i>1</i><img class="px" src="img/single-shot.png" alt="Single Shot pistol sprite" width="86" height="170"></div><div class="txt"><h3>Single Shot</h3><p>The pistol you clock in with. Never runs dry, about three shots a second.</p></div></article>
+      <article class="gun"><div class="slot"><i>2</i><img class="px" src="img/french-press.png" alt="French Press shotgun sprite" width="104" height="198"></div><div class="txt"><h3>French Press</h3><p>Seven pellets, then a two-stroke pump. Runs on coffee beans. Found on Level 1.</p></div></article>
+      <article class="gun locked"><div class="slot"><i>3</i><em>BREWING</em></div><div class="txt"><h3>The Grinder</h3><p>Coming in a later level.</p></div></article>
+      <article class="gun locked"><div class="slot"><i>4</i><em>BREWING</em></div><div class="txt"><h3>Dark Roast</h3><p>Coming in a later level.</p></div></article>
+    </div>
+    <div class="picks">
+      <div><img class="px" src="img/pickup-coffee.png" alt="" width="44" height="68"><span><b>Coffee</b>+10 health</span></div>
+      <div><img class="px" src="img/pickup-travel-mug.png" alt="" width="36" height="86"><span><b>Travel mug</b>+25 health</span></div>
+      <div><img class="px" src="img/pickup-beans.png" alt="" width="60" height="82"><span><b>Bean bag</b>+4 beans</span></div>
+      <div><img class="px" src="img/pickup-bean-crate.png" alt="" width="69" height="52"><span><b>Bean crate</b>+12 beans</span></div>
+      <div><img class="px" src="img/pickup-badge.png" alt="" width="30" height="57"><span><b>Red badge</b>Opens red doors</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="episode" class="band alt">
+  <div class="wrap ep">
+    <div>
+      <h2>Episode 1: Night Shift</h2>
+      <p>Five floors from the loading dock down to the vault where the oldest code in the building lives. Each one ends at a lift and a score screen with your kills, secrets and time.</p>
+      <div class="lift" aria-label="Levels">
+        <div class="on"><i>1</i><span><b>Loading Dock</b>Trucks, freight office, stores</span><em>PLAYABLE</em></div>
+        <div><i>2</i><span><b>Server Hall</b></span><em>BREWING</em></div>
+        <div><i>3</i><span><b>Cooling Plant</b></span><em>BREWING</em></div>
+        <div><i>4</i><span><b>Network Core</b></span><em>BREWING</em></div>
+        <div><i>5</i><span><b>Legacy Vault</b>Boss level</span><em>BREWING</em></div>
+      </div>
+    </div>
+    <div>
+      <h3>Difficulty</h3>
+      <div class="diff">
+        <div><b>DECAF</b><strong>15</strong><span>Fewer bugs. A gentle start.</span></div>
+        <div><b>REGULAR</b><strong>23</strong><span>The way it is meant to be brewed.</span></div>
+        <div><b>ESPRESSO</b><strong>27</strong><span>More bugs. No mercy.</span></div>
+      </div>
+      <p class="note">Numbers are bugs on Level 1. An Android app is planned, then F-Droid.</p>
+    </div>
+  </div>
+</section>
+
+<section id="controls" class="band">
+  <div class="wrap ctl">
+    <div>
+      <h2>Controls</h2>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th>Keyboard and mouse</th><th>Touch, landscape</th></tr></thead>
+        <tbody>
+          <tr><td>Move</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Left thumb</td></tr>
+          <tr><td>Aim</td><td>Mouse (click the game to lock)</td><td>Right thumb drag</td></tr>
+          <tr><td>Fire</td><td>Click or <kbd>Space</kbd></td><td>Automatic when a bug is in your sights</td></tr>
+          <tr><td>Weapons</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>Q</kbd> or wheel</td><td>Tap the ammo panel</td></tr>
+          <tr><td>Pause</td><td><kbd>P</kbd> or <kbd>Esc</kbd></td><td>Pause button</td></tr>
+          <tr><td>Extras</td><td><kbd>G</kbd> pixel size · <kbd>M</kbd> sound · <kbd>T</kbd> auto-fire</td><td>Buttons, top right</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Doors open as you walk up to them. Coloured doors need the matching badge.</p>
+    </div>
+    <div class="box">
+      <h3>Won't start?</h3>
+      <ul>
+        <li>The game needs WebGL 2. LibreWolf and hardened Firefox turn it off: open <code>about:config</code> and set <code>webgl.disabled</code> to <code>false</code>.</li>
+        <li>Check hardware acceleration is on in your browser settings.</li>
+        <li>Still stuck? <a href="https://github.com/the-caffeinated-coder/caffeine-commando/issues">Open an issue</a> with your browser and device.</li>
+      </ul>
+      <h3 style="margin-top:18px">Under the hood</h3>
+      <ul>
+        <li>Every texture, sprite and sound is made by code when the game loads. There are no image, model or audio files.</li>
+        <li>Sprites are photographed from 3D models from eight angles, then snapped to one 50-colour palette.</li>
+        <li>three.js is the only library. No build step, no trackers.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <span class="mark">CAFFEINE COMMANDO</span>
+    <span>© 2026 Charles Kase · <a href="https://github.com/the-caffeinated-coder/caffeine-commando/blob/main/LICENSE">MIT licence</a></span>
+    <span><a href="https://github.com/the-caffeinated-coder/caffeine-commando">Source on GitHub</a></span>
+    <span>Built with <a href="https://threejs.org">three.js</a> · <a href="https://github.com/the-caffeinated-coder/caffeine-commando/blob/main/web/fonts/OFL-PressStart2P.txt">Press Start 2P</a> font</span>
+  </div>
+</footer>
+<div class="hazard"></div>
+
+<script>
+{
+  const scr = document.getElementById('screen');
+  let frame = null;
+  const boot = () => {
+    if (frame) return frame;
+    frame = document.createElement('iframe');
+    frame.src = 'play/';
+    frame.title = 'Caffeine Commando';
+    frame.allow = 'fullscreen; autoplay; gamepad';
+    frame.setAttribute('allowfullscreen', '');
+    frame.addEventListener('load', () => { try { frame.contentWindow.focus(); } catch (e) {} });
+    scr.appendChild(frame);
+    scr.classList.add('on');
+    return frame;
+  };
+  const full = () => {
+    boot();
+    const req = scr.requestFullscreen || scr.webkitRequestFullscreen;
+    if (!req) { location.href = 'play/'; return; }
+    Promise.resolve(req.call(scr)).then(() => {
+      try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+      try { frame.contentWindow.focus(); } catch (e) {}
+    }).catch(() => { location.href = 'play/'; });
+  };
+  const phone = () => matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
+  document.getElementById('start').addEventListener('click', () => phone() ? full() : boot());
+  document.getElementById('fs').addEventListener('click', full);
+  // pause the game when it scrolls out of sight
+  const watch = new IntersectionObserver(es => {
+    if (frame && !es[0].isIntersecting && !document.fullscreenElement) { try { frame.contentWindow.ccPause && frame.contentWindow.ccPause(); } catch (e) {} }
+  }, { threshold: 0.25 });
+  watch.observe(scr);
+}
+</script>
+</body>
+</html>
