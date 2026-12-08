@@ -72,3 +72,18 @@ export class Sound {
   step(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('square', 1900 + Math.random() * 500, 1500, 0.02, 0.025, o); }
   die() { if (!this.ready) return; const o = this._out(); this._osc('sawtooth', 300, 40, 1.1, 0.14, o); this._noise('lowpass', 900, 60, 0.7, 1.0, 0.3, o); }
 }
+
+// ---- retro additions
+Object.assign(Sound.prototype, {
+  pistol() { if (!this.ready) return; const o = this._out(), r = 0.95 + Math.random() * 0.1; this._osc('square', 420 * r, 90, 0.12, 0.2, o); this._noise('bandpass', 1800 * r, 500, 0.9, 0.12, 0.45, o); this._osc('sine', 150, 50, 0.12, 0.35, o); },
+  shotgun() { if (!this.ready) return; const o = this._out(); this._noise('lowpass', 3000, 180, 0.6, 0.38, 0.9, o); this._osc('sine', 110, 35, 0.3, 0.6, o); this._noise('bandpass', 900, 300, 1, 0.2, 0.4, o, 0.02); },
+  pump() { if (!this.ready) return; const o = this._out(); this._osc('square', 900, 700, 0.03, 0.08, o, 0); this._noise('bandpass', 2500, 1500, 3, 0.05, 0.25, o, 0); this._osc('square', 700, 900, 0.03, 0.08, o, 0.16); this._noise('bandpass', 2000, 2600, 3, 0.05, 0.25, o, 0.16); },
+  pickup() { if (!this.ready) return; const o = this._out(); this._osc('square', 880, 880, 0.06, 0.06, o); this._osc('square', 1320, 1320, 0.08, 0.06, o, 0.06); },
+  weapon() { if (!this.ready) return; const o = this._out(); [523, 659, 784, 1047].forEach((f, i) => this._osc('square', f, f, 0.09, 0.07, o, i * 0.07)); },
+  doorOpen(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('lowpass', 400, 900, 1, 0.9, 0.35, o); this._osc('sawtooth', 55, 70, 0.9, 0.08, o); },
+  locked() { if (!this.ready) return; const o = this._out(); this._osc('square', 150, 150, 0.12, 0.12, o); this._osc('square', 110, 110, 0.18, 0.12, o, 0.14); },
+  secret() { if (!this.ready) return; const o = this._out(); [392, 494, 587, 784, 988].forEach((f, i) => this._osc('triangle', f, f, 0.16, 0.12, o, i * 0.09)); },
+  alert(x, z, kind) { if (!this.ready) return; const o = this._out(x, z); if (kind === 'crawler') { this._osc('sawtooth', 220, 700, 0.35, 0.12, o); this._noise('bandpass', 1500, 3500, 3, 0.3, 0.2, o); } else { this._osc('square', 1200, 2400, 0.08, 0.06, o); this._osc('square', 2400, 1200, 0.08, 0.06, o, 0.09); } },
+  bite(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 2500, 1800, 1, 0.07, 0.3, o); },
+  complete() { if (!this.ready) return; const o = this._out(); [523, 659, 784, 659, 784, 1047].forEach((f, i) => this._osc('square', f, f, 0.14, 0.08, o, i * 0.12)); }
+});

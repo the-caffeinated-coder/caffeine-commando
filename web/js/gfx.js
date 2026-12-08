@@ -1,116 +1,64 @@
-// Renderer, scenes, cameras, post-processing and quality tiers.
+// Retro renderer: the scene draws at a low internal resolution, a dither pass limits the colours,
+// and the canvas is scaled up with hard pixel edges. The weapon sprite draws in an overlay pass.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export const coarse = matchMedia('(pointer: coarse)').matches;
-
-export const QUALITY = {
-  low:    { label: 'LOW',  pr: 1,   bloom: false, samples: 0 },
-  medium: { label: 'MED',  pr: 1.5, bloom: true,  samples: 0 },
-  high:   { label: 'HIGH', pr: 2,   bloom: true,  samples: 4 }
+export const PIXEL = {
+  chunky:  { label: 'CHUNKY',  h: 240 },
+  classic: { label: 'CLASSIC', h: 320 },
+  sharp:   { label: 'SHARP',   h: 480 }
 };
-export const QUALITY_ORDER = ['low', 'medium', 'high'];
+export const PIXEL_ORDER = ['chunky', 'classic', 'sharp'];
+
+const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const POST_FS = `
+precision highp float;
+varying vec2 vUv; uniform sampler2D tDiffuse; uniform float levels; uniform float flash;
+const mat4 BAYER = mat4(0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+void main() {
+  vec3 c = clamp(texture2D(tDiffuse, vUv).rgb * (1.0 + flash), 0.0, 1.0);
+  c = toSRGB(c);
+  ivec2 p = ivec2(mod(gl_FragCoord.xy, 4.0));
+  float d = BAYER[p.x][p.y] / 16.0 - 0.47;
+  c = floor(c * levels + d + 0.5) / levels;
+  gl_FragColor = vec4(c, 1.0);
+}`;
 
 export class Gfx {
-  constructor(canvas, quality) {
+  constructor(canvas, pixel) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.1;
-    r.autoClear = false;
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x020306);
-    this.scene.fog = new THREE.FogExp2(0x03050a, 0.013);
-    this.camera = new THREE.PerspectiveCamera(74, 1, 0.05, 90);
-    this.camera.rotation.order = 'YXZ';
-
-    // first-person weapon lives in its own scene so it never clips into walls
-    this.vScene = new THREE.Scene();
-    this.vCam = new THREE.PerspectiveCamera(52, 1, 0.01, 10);
-
-    this.quality = quality;
-    this.composer = null;
-    this.size = new THREE.Vector2();
-    this._buildComposer();
+    r.setPixelRatio(1); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false;
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x000000);
+    this.scene.fog = new THREE.Fog(0x020203, 6, 42);
+    this.camera = new THREE.PerspectiveCamera(68, 1, 0.05, 120); this.camera.rotation.order = 'YXZ';
+    // weapon overlay: orthographic, y from -1 (bottom) to 1 (top)
+    this.overlay = new THREE.Scene(); this.oCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+    this.post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
+      uniforms: { tDiffuse: { value: this.rt.texture }, levels: { value: 22 }, flash: { value: 0 } } });
+    this.postScene = new THREE.Scene(); this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post));
+    this.pixel = pixel; this.aspect = 1; this.W = 4; this.H = 4;
     this.resize();
   }
-
-  setEnvironment(tex) {
-    this.scene.environment = tex; this.scene.environmentIntensity = 0.75;
-    this.vScene.environment = tex; this.vScene.environmentIntensity = 1.0;
-  }
-
-  setQuality(q) { this.quality = q; this._buildComposer(); this.resize(); }
-
-  _buildComposer() {
-    if (this.composer) { this.composer.dispose(); this.composer = null; }
-    const q = QUALITY[this.quality];
-    if (!q.bloom) return;
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.samples });
-    const c = this.composer = new EffectComposer(this.renderer, rt);
-    c.addPass(new RenderPass(this.scene, this.camera));
-    const vp = new RenderPass(this.vScene, this.vCam); vp.clear = false; vp.clearDepth = true;
-    c.addPass(vp);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.35, 0.92);
-    c.addPass(this.bloom);
-    c.addPass(new OutputPass());
-  }
-
+  setPixel(p) { this.pixel = p; this.resize(); }
   resize() {
-    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-    const pr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pr);
-    this.renderer.setPixelRatio(pr);
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = this.vCam.aspect = w / h;
-    // keep a sane horizontal view on very wide or tall screens
-    const aspect = w / h;
-    this.camera.fov = aspect > 1 ? THREE.MathUtils.clamp(74 / Math.max(1, aspect / 1.78) ** 0.35, 60, 74) : 80;
-    this.camera.updateProjectionMatrix(); this.vCam.updateProjectionMatrix();
-    if (this.composer) { this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
-    this.size.set(w, h);
+    const cw = Math.max(1, innerWidth), ch = Math.max(1, innerHeight);
+    const H = PIXEL[this.pixel].h, W = Math.round(H * cw / ch);
+    this.W = W; this.H = H; this.aspect = W / H;
+    this.renderer.setSize(W, H, false);
+    this.rt.setSize(W, H);
+    this.camera.aspect = this.aspect;
+    this.camera.fov = this.aspect >= 1 ? THREE.MathUtils.clamp(68 / Math.max(1, this.aspect / 1.78) ** 0.3, 58, 68) : 80;
+    this.camera.updateProjectionMatrix();
+    Object.assign(this.oCam, { left: -this.aspect, right: this.aspect }); this.oCam.updateProjectionMatrix();
   }
-
-  render(showWeapon) {
-    if (this.composer) {
-      this.composer.passes[1].enabled = showWeapon;
-      this.composer.render();
-    } else {
-      const r = this.renderer;
-      r.setRenderTarget(null); r.clear();
-      r.render(this.scene, this.camera);
-      if (showWeapon) { r.clearDepth(); r.render(this.vScene, this.vCam); }
-    }
+  render(showOverlay) {
+    const r = this.renderer;
+    r.setRenderTarget(this.rt); r.clear();
+    r.render(this.scene, this.camera);
+    if (showOverlay) { r.clearDepth(); r.render(this.overlay, this.oCam); }
+    r.setRenderTarget(null); r.clear();
+    r.render(this.postScene, this.oCam);
   }
-
-  // screen-space muzzle point of the weapon model -> world point in the main view
-  viewToWorld(vLocal, depth, out) {
-    const p = vLocal.clone().project(this.vCam);           // NDC through the weapon camera
-    out.set(p.x, p.y, 0.5).unproject(this.camera);         // same NDC in the main camera
-    out.sub(this.camera.position).normalize().multiplyScalar(depth).add(this.camera.position);
-    return out;
-  }
-}
-
-// Environment map: a dark hall with the same light strips as the arena, prefiltered for reflections.
-export function buildEnvironment(renderer) {
-  const env = new THREE.Scene();
-  env.background = new THREE.Color(0x030409);
-  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 8, 30), new THREE.MeshBasicMaterial({ color: 0x06080e, side: THREE.BackSide }));
-  room.position.y = 3; env.add(room);
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfeaff).multiplyScalar(4) });
-  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 0.5), lamp); m.position.set(j * 8, 6.9, i * 5.5); env.add(m);
-  }
-  const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x30e0ff).multiplyScalar(3) });
-  for (const [x, z, ry] of [[0, -14.9, 0], [0, 14.9, 0], [-14.9, 0, Math.PI / 2], [14.9, 0, Math.PI / 2]]) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(30, 0.08, 0.05), cyan); s.position.set(x, 1, z); s.rotation.y = ry; env.add(s);
-  }
-  const pm = new THREE.PMREMGenerator(renderer);
-  const rt = pm.fromScene(env, 0.03);
-  pm.dispose();
-  return rt.texture;
 }

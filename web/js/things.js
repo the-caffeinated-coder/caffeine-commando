@@ -1,0 +1,52 @@
+// Pickups and decorations: sprites that bob, glow with the room light and get collected.
+import { spriteMesh, setFrame } from './sprites.js';
+
+const PICKUP = {
+  h: { label: 'COFFEE +10', ok: p => p.hp < 100, give: p => { p.hp = Math.min(100, p.hp + 10); } },
+  H: { label: 'TRAVEL MUG +25', ok: p => p.hp < 100, give: p => { p.hp = Math.min(100, p.hp + 25); } },
+  b: { label: 'BEANS +4', ok: p => p.ammo.beans < p.maxAmmo.beans, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 4); } },
+  B: { label: 'CRATE OF BEANS +12', ok: p => p.ammo.beans < p.maxAmmo.beans, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 12); } },
+  F: { label: 'YOU GOT THE FRENCH PRESS!', weapon: 'press', ok: () => true, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 8); p.giveWeapon('press'); } },
+  r: { label: 'RED ACCESS BADGE', ok: () => true, give: p => { p.badges.add('red'); } }
+};
+
+export class Things {
+  constructor({ scene, level, sheets, sound }) {
+    Object.assign(this, { scene, level, sound });
+    this.items = []; this.solids = [];
+    for (const it of level.items) {
+      const sh = sheets[it.k]; if (!sh) continue;
+      const m = spriteMesh(sh.tex, sh.size, sh.anchor); setFrame(m, sh.cols, 1, sh.col, 0);
+      const y = level.at(it.x, it.z).floor;
+      m.position.set(it.x, y, it.z); scene.add(m);
+      const obj = { ...it, y, m, phase: Math.random() * 6, deco: !PICKUP[it.k] };
+      if (it.k === 'm') this.solids.push({ x: it.x, z: it.z, r: 0.42 });
+      this.items.push(obj);
+    }
+    this.onPickup = () => {};
+  }
+  dispose() { for (const it of this.items) this.scene.remove(it.m); this.items = []; }
+  // push a circle out of solid decorations
+  push(e, r) {
+    for (const s of this.solids) {
+      const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), min = r + s.r;
+      if (d < min && d > 1e-5) { e.x = s.x + dx / d * min; e.z = s.z + dz / d * min; }
+    }
+  }
+  update(dt, t, player, camera, flash) {
+    const cam = camera.position;
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.m.rotation.y = Math.atan2(cam.x - it.x, cam.z - it.z);
+      if (!it.deco) it.m.position.y = it.y + 0.06 + Math.sin(t * 3 + it.phase) * 0.05;
+      it.m.material.color.setScalar(this.level.spriteLight(it.x, it.z) * (it.deco ? 1 : 1.25) * (1 + flash));
+      if (it.deco || !player.alive) continue;
+      const P = PICKUP[it.k];
+      if (Math.hypot(player.x - it.x, player.z - it.z) < 0.8 && Math.abs(player.y - it.y) < 1.0 && P.ok(player)) {
+        P.give(player); this.scene.remove(it.m); this.items.splice(i, 1);
+        P.weapon ? this.sound.weapon() : this.sound.pickup();
+        this.onPickup(it.k, P.label);
+      }
+    }
+  }
+}

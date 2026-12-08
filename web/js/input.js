@@ -15,6 +15,7 @@ export class Input {
     addEventListener('pointerup', e => this._up(e)); addEventListener('pointercancel', e => this._up(e));
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => this._key(e, true)); addEventListener('keyup', e => this._key(e, false));
+    addEventListener('wheel', e => { if (this.enabled) this.cb.key(e.deltaY > 0 ? 'NextWeapon' : 'PrevWeapon'); }, { passive: true });
     addEventListener('blur', () => { this.keys.clear(); this.firing = false; this.cb.blur(); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === el;

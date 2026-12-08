@@ -3,88 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#05070b">
+<meta name="theme-color" content="#000000">
 <title>Caffeine Commando</title>
+<meta name="claude:search" content="A retro first-person shooter in the style of 90s classics: 3D levels with pixel textures and flat sprite enemies. You clear chrome bugs and spider mechs out of a loading dock, find an access badge and a coffee-themed shotgun, and reach the exit lift. Plays with touch or keyboard and mouse.">
 <link rel="icon" href="data:,">
-<meta name="claude:search" content="A sleek 3D first-person arena shooter set in a dark data centre at night. You fight chrome beetle bugs and a leaping spider mech with a coffee-powered rifle, on touch or keyboard and mouse. Neon server lights, glossy floors and glowing effects.">
-<!-- Caffeine Commando · MIT License · (c) 2026 Charles Kase · three.js r187 (MIT) · Chakra Petch (OFL) -->
+<!-- Caffeine Commando · MIT License · (c) 2026 Charles Kase · three.js r187 (MIT) · Press Start 2P font (OFL) -->
 <style>
-@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(fonts/chakra-petch-latin-500-normal.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(fonts/chakra-petch-latin-600-normal.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-petch-latin-700-normal.woff2) format('woff2')}
-:root{--copper:#e08a4a;--copper2:#ffbe8a;--cyan:#4ce9ff;--red:#ff4040;--ink:#e9f1ff;--mute:#9fb0c6;--glass:rgba(8,12,20,.55)}
-html,body{margin:0;height:100%;background:#05070b;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-body{font-family:'Chakra Petch',system-ui,sans-serif;color:var(--ink)}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
-.hud{position:fixed;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8)}
-#coffee{left:max(20px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:min(280px,36vw)}
-#coffee .lbl{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:12px;letter-spacing:.14em;margin-bottom:7px;color:var(--mute)}
-#coffee .lbl b{font-size:24px;letter-spacing:0;color:var(--ink)}
-#coffee .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);overflow:hidden}
-#cfill{height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#7a3c18,var(--copper) 55%,var(--copper2));box-shadow:0 0 14px rgba(224,138,74,.7);transition:width .18s}
-#coffee.low #cfill{background:linear-gradient(90deg,#6a0c0c,#ff4a36);box-shadow:0 0 14px rgba(255,60,40,.8)}
-#coffee.low .lbl b{color:#ff6a50}
-#weapon{right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));text-align:right;font-weight:600;font-size:12px;letter-spacing:.14em;color:var(--mute)}
-#weapon b{display:block;font-size:22px;letter-spacing:.03em;color:var(--copper2)}
-#score{left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;font-weight:600;font-size:11px;letter-spacing:.2em;color:var(--mute)}
-#score b{display:block;font-size:30px;letter-spacing:0;line-height:1.05;color:var(--ink)}
-#cross{left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px}
-#cross i{position:absolute;inset:0;border:1.5px solid rgba(233,241,255,.7);border-radius:50%;transition:transform .09s,border-color .09s}
-#cross::after{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:#fff}
-#cross.on i{border-color:var(--red);transform:scale(.7)}
-#hitmark{left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0}
-#hitmark i{position:absolute;width:9px;height:2px;background:#fff;left:50%;top:50%}
-#hitmark i:nth-child(1){transform:translate(-50%,-50%) rotate(45deg) translateX(-13px)}
-#hitmark i:nth-child(2){transform:translate(-50%,-50%) rotate(135deg) translateX(-13px)}
-#hitmark i:nth-child(3){transform:translate(-50%,-50%) rotate(225deg) translateX(-13px)}
-#hitmark i:nth-child(4){transform:translate(-50%,-50%) rotate(315deg) translateX(-13px)}
-#hitmark.on{animation:hm .22s ease-out}
-#hitmark.kill i{background:var(--red);width:12px}
-@keyframes hm{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.25)}}
-#vign{inset:0;background:radial-gradient(ellipse at center,rgba(255,20,0,0) 40%,rgba(255,30,10,.6));opacity:0}
-#stats{left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:10px;font-weight:500;letter-spacing:.12em;color:var(--mute);opacity:.6;white-space:nowrap}
-#btns{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;z-index:3}
-#btns button{font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:var(--ink);background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:999px;min-width:44px;height:34px;padding:0 13px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-#btns button.off{opacity:.45}
-#btns button:active{background:rgba(224,138,74,.35)}
-#stick{position:fixed;left:0;top:0;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:1.5px solid rgba(233,241,255,.28);background:radial-gradient(circle,rgba(233,241,255,.06),rgba(233,241,255,0) 70%);pointer-events:none;display:none;z-index:2}
-#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(233,241,255,.22);box-shadow:0 0 0 1px rgba(255,255,255,.3) inset}
-#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-weight:600;font-size:13px;letter-spacing:.12em;padding:8px 14px;border-radius:999px;background:var(--glass);opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
+@font-face{font-family:'PS2P';font-display:block;src:url(fonts/press-start-2p-latin-400-normal.woff2) format('woff2')}
+:root{--amber:#ffd23a;--cream:#ecc285;--red:#ff5a4a;--cyan:#3fd0e4;--ink:#f2ead8;--dim:#8c95a0;--panel:rgba(7,8,10,.72)}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{font-family:'PS2P',monospace;color:var(--ink);-webkit-font-smoothing:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}
+.hud,.hud *{pointer-events:none}
+.sh{text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+#h-left{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
+#h-left .lbl{font-size:8px;color:var(--cream);margin-bottom:6px}
+.big{font-size:24px;color:var(--amber);line-height:1}
+#h-left .bar{margin-top:7px;width:136px;height:8px;background:#1a1d22;border:2px solid #000;box-shadow:0 0 0 1px #4a515c}
+#h-hpbar{display:block;height:100%;width:100%;background:repeating-linear-gradient(90deg,#d39b58 0 6px,#b27a40 6px 8px)}
+#h-left.low .big{color:var(--red);animation:blink .5s steps(2) infinite}
+#h-left.low #h-hpbar{background:repeating-linear-gradient(90deg,#dc2b2b 0 6px,#a11a1a 6px 8px)}
+#h-right{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));text-align:right;pointer-events:auto;cursor:pointer;padding:6px}
+#h-right *{pointer-events:none}
+#h-wname{font-size:8px;color:var(--cream);margin-bottom:6px}
+#h-top{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);font-size:10px;color:var(--cream)}
+#h-badges{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:6px}
+.badge{display:block;width:14px;height:20px;border:2px solid #000;background:linear-gradient(#eceff2 0 30%,#dc2b2b 30% 60%,#eceff2 60%)}
+#h-msgs{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(42px,calc(env(safe-area-inset-top) + 30px));font-size:10px;line-height:1.8;color:var(--ink)}
+#h-msgs div{transition:opacity .5s}#h-msgs div.fade{opacity:0}
+#h-cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;box-shadow:0 0 0 1px #000,6px 0 0 #fff,-6px 0 0 #fff,0 6px 0 #fff,0 -6px 0 #fff}
+#h-cross.on{background:var(--red);box-shadow:0 0 0 1px #000,6px 0 0 var(--red),-6px 0 0 var(--red),0 6px 0 var(--red),0 -6px 0 var(--red)}
+#vign{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(200,0,0,0) 45%,rgba(200,10,0,.55))}
+#pickflash{position:fixed;inset:0;pointer-events:none;opacity:0;background:rgba(255,210,58,.22)}
+#pickflash.on{animation:pf .25s steps(3)}
+@keyframes pf{0%{opacity:1}100%{opacity:0}}
+@keyframes blink{50%{opacity:.35}}
+#stats{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:8px;color:var(--dim);opacity:.7;white-space:nowrap;pointer-events:none}
+#btns{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;z-index:6}
+button{font-family:'PS2P',monospace;font-size:8px;color:var(--ink);background:#15181d;border:2px solid #000;box-shadow:inset -2px -2px 0 #2d323a,inset 2px 2px 0 #4a515c;padding:9px 10px;min-height:34px;cursor:pointer}
+button:active,button:focus-visible{background:#3f2816;outline:none;color:var(--amber)}
+button.off{opacity:.45}
+#stick{position:fixed;left:0;top:0;width:110px;height:110px;margin:-55px 0 0 -55px;border:2px dashed rgba(242,234,216,.35);border-radius:50%;pointer-events:none;display:none;z-index:2}
+#knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;background:rgba(242,234,216,.25);border:2px solid rgba(0,0,0,.6);border-radius:50%}
+#toast{position:fixed;left:50%;top:24%;transform:translateX(-50%);font-size:10px;padding:8px 12px;background:var(--panel);opacity:0;pointer-events:none;z-index:4}
 #toast.on{opacity:1}
-#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;z-index:5;
-  background:radial-gradient(ellipse at 50% 55%,rgba(3,5,9,.15),rgba(3,5,9,.82) 75%)}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;background:rgba(0,0,0,.55)}
 #overlay.hide{display:none}
-#ov{padding:20px;max-width:92vw}
-.title{font-weight:700;font-size:clamp(40px,8.4vw,96px);line-height:.92;letter-spacing:.01em;background:linear-gradient(180deg,#ffe2c4 0%,#f0a062 45%,#a5521f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(224,138,74,.35))}
-.tag{font-weight:600;font-size:12px;letter-spacing:.34em;color:var(--cyan);margin:14px 0 22px;text-shadow:0 0 12px rgba(76,233,255,.5)}
-.tag b{color:var(--ink);font-size:18px;letter-spacing:.05em}
-.keys{display:inline-grid;grid-template-columns:auto auto;gap:4px 16px;text-align:left;font-weight:500;font-size:13px;color:var(--mute);line-height:1.6}
-.keys span:nth-child(odd){color:var(--copper2);font-weight:600;letter-spacing:.14em;font-size:11px;padding-top:2px}
-.go{margin-top:26px;font-weight:600;font-size:14px;letter-spacing:.3em;animation:pulse 1.8s ease-in-out infinite}
-.big{font-weight:700;font-size:clamp(34px,6.5vw,72px);letter-spacing:.02em;color:#ff5a46;text-shadow:0 0 30px rgba(255,60,40,.45)}
-.big.cyan{color:var(--ink);text-shadow:0 0 24px rgba(76,233,255,.45);margin-bottom:18px}
-.err{font-size:11px;color:var(--mute);max-width:60ch;margin:0 auto}
-@keyframes pulse{50%{opacity:.35}}
-@media (max-height:440px){.title{font-size:clamp(34px,11vh,64px)}.tag{margin:8px 0 12px}.keys{font-size:12px;line-height:1.4}.go{margin-top:14px}#score b{font-size:24px}#coffee .lbl b{font-size:20px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#ov{padding:16px;max-width:94vw;max-height:94vh;overflow:auto}
+.logo{font-size:clamp(22px,5.4vw,52px);line-height:1.15;color:var(--amber);text-shadow:4px 4px 0 #3f2816,8px 8px 0 #000}
+.logo b{display:block;color:var(--cream);font-weight:normal}
+.sub{font-size:10px;color:var(--cyan);margin:18px 0 22px;letter-spacing:1px}
+.menu{display:inline-flex;flex-direction:column;gap:10px;min-width:min(330px,80vw)}
+.menu button{font-size:12px;padding:12px 14px;text-align:left}
+.menu button small{display:block;font-size:8px;color:var(--dim);margin-top:6px;line-height:1.5}
+.keys{font-size:8px;color:var(--dim);line-height:2;margin-top:18px}
+.keys b{color:var(--cream);font-weight:normal}
+.head{font-size:clamp(18px,4vw,34px);color:var(--amber);margin-bottom:18px;text-shadow:3px 3px 0 #000}
+.head.red{color:var(--red)}
+.tally{display:inline-grid;grid-template-columns:auto auto;gap:12px 28px;font-size:12px;text-align:left;margin:4px 0 22px}
+.tally span:nth-child(even){color:var(--amber);text-align:right}
+.tally span{opacity:0;animation:in .01s forwards}
+@keyframes in{to{opacity:1}}
+.note{font-size:8px;color:var(--dim);line-height:1.9;max-width:44ch;margin:0 auto 18px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media (max-height:430px){.logo{font-size:clamp(18px,8vh,34px)}.sub{margin:10px 0 12px}.menu{gap:6px}.menu button{padding:8px 12px;font-size:10px}.keys{display:none}.big{font-size:18px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.tally span{opacity:1}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hudwrap" style="display:none">
-  <div class="hud" id="score"><b id="snum">0</b><span id="sbest">BEST 0</span></div>
-  <div class="hud" id="coffee"><div class="lbl"><span>COFFEE</span><b id="cnum">100</b></div><div class="bar"><div id="cfill"></div></div></div>
-  <div class="hud" id="weapon"><b>BEAN RIFLE</b>∞</div>
-  <div class="hud" id="cross"><i></i></div>
-  <div class="hud" id="hitmark"><i></i><i></i><i></i><i></i></div>
+<div id="hud" class="hud" style="display:none">
+  <div id="h-left" class="sh"><div class="lbl">COFFEE</div><div id="h-hp" class="big">100</div><div class="bar"><i id="h-hpbar"></i></div></div>
+  <div id="h-right" class="sh"><div id="h-wname">SINGLE SHOT</div><div id="h-ammo" class="big">--</div></div>
+  <div id="h-top" class="sh"><span id="h-kills">BUGS 0/0</span></div>
+  <div id="h-badges"></div>
+  <div id="h-msgs" class="sh"></div>
+  <div id="h-cross"></div>
 </div>
-<div class="hud" id="vign"></div>
-<div class="hud" id="stats"></div>
-<div id="btns"><button id="bq" type="button">HIGH</button><button id="bsnd" type="button">SND</button><button id="bpause" type="button" aria-label="Pause">II</button></div>
+<div id="vign"></div><div id="pickflash"></div>
+<div id="stats" class="sh"></div>
+<div id="btns"><button id="b-px" type="button">CLASSIC</button><button id="b-snd" type="button">SND</button><button id="b-pause" type="button" aria-label="Pause">II</button></div>
 <div id="stick"><div id="knob"></div></div>
-<div id="toast"></div>
-<div id="overlay"><div id="ov"><div class="title">CAFFEINE<br>COMMANDO</div><div class="tag">BREWING…</div></div></div>
+<div id="toast" class="sh"></div>
+<div id="overlay"><div id="ov"><div class="logo">CAFFEINE<b>COMMANDO</b></div><div class="sub">BREWING...</div></div></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

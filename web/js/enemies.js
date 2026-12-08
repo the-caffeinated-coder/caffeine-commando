@@ -1,307 +1,215 @@
-// Enemy behaviour and procedural animation: Glitch (swarmer) and Web Crawler (leaping spider mech).
+// Enemies as 8-angle billboard sprites. They wait where the level puts them until they see or hear you.
 import * as THREE from 'three';
-import { buildGlitch, buildCrawler, CRAWLER, glitchLegGeometry, crawlerLegGeometry } from './models.js';
+import { spriteMesh, setFrame } from './sprites.js';
 
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), V5 = new THREE.Vector3();
-const NV = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
-const steer = { x: 0, z: 0 };
-const MX = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), SC = new THREE.Vector3(), QI = new THREE.Quaternion();
-const MAX_G = 24, MAX_C = 6;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const TYPES = {
+  glitch:  { hp: 3,  r: 0.3,  height: 0.5, speed: 3.5, eye: 0.3, hitY: 0.22, hitR: 0.34 },
+  crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 }
+};
+const steer = { x: 0, z: 0, door: null };
+const V1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
-
-export const TYPES = {
-  glitch:  { hp: 2,  r: 0.28, pad: 0.35, speed: 3.6 },
-  crawler: { hp: 14, r: 0.6,  pad: 0.7,  speed: 2.8 }
-};
-
 function raySphere(o, d, cx, cy, cz, r) {
-  const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz;
-  const b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - r * r, h = b * b - c;
-  if (h < 0) return -1;
-  return -b - Math.sqrt(h);
+  const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz, b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - r * r, h = b * b - c;
+  return h < 0 ? -1 : -b - Math.sqrt(h);
 }
 
 export class Enemies {
-  constructor({ scene, camera, world, M, T, fx, sound }) {
-    Object.assign(this, { scene, camera, world, M, T, fx, sound });
-    this.list = []; this.pool = { glitch: [], crawler: [] };
-    this.onHurt = () => {}; this.onKill = () => {}; this.onShake = () => {};
-    // every leg of every bug is drawn by a handful of instanced meshes
-    const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
-    const gl = glitchLegGeometry(), cl = crawlerLegGeometry();
-    this.legI = { gUp: inst(gl.up, M.chrome, MAX_G * 6), gLo: inst(gl.lo, M.gunmetal, MAX_G * 6),
-                  cUp: inst(cl.up, M.graphite, MAX_C * 8), cLo: inst(cl.lo, M.chrome, MAX_C * 8), cKn: inst(cl.knee, M.chrome, MAX_C * 8),
-                  cSt: inst(cl.stripe, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3030).multiplyScalar(2) }), MAX_C * 8) };
+  constructor({ scene, camera, level, sheets, fx, sound }) {
+    Object.assign(this, { scene, camera, level, sheets, fx, sound });
+    this.list = []; this.total = 0; this.kills = 0; this.frozen = false;
+    this.onHurt = () => {}; this.onShake = () => {}; this.onKill = () => {};
+    this.flash = 0;
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
+    this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
   }
+  dispose() { for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); } this.list = []; }
 
-  spawn(type, x, z) {
-    let e = this.pool[type].pop();
-    if (!e) {
-      e = { type, m: type === 'glitch' ? buildGlitch(this.M) : buildCrawler(this.M, this.T) };
-      e.m.body.rotation.order = 'YXZ';
-      this.scene.add(e.m.root);
-    }
-    Object.assign(e, { x, z, vx: 0, vz: 0, yaw: Math.atan2(-x, -z), hp: TYPES[type].hp, alive: true, flash: 0, age: 0,
-      seed: Math.random() * 100, phase: Math.random() * 6, atkCd: 0.5, state: 'stalk', st: 0, leapCd: 1.2 + Math.random() * 2,
-      glitchT: 0.5 + Math.random() * 2, flick: 0, lunge: 0, h: 0.62, stuck: 0 });
-    e.m.root.visible = true;
-    if (type === 'glitch') { e.m.root.position.set(x, 0, z); e.m.root.rotation.y = e.yaw; }
-    if (type === 'crawler') { e.m.body.position.set(x, e.h, z); e.m.body.rotation.set(0, e.yaw, 0); this._plantFeet(e); }
+  spawnAll(spawns) { for (const s of spawns) this.spawn(s.type, s.x, s.z, s.a); this.total = this.list.length; }
+  spawn(type, x, z, a = 0) {
+    const T = TYPES[type], sh = this.sheets[type];
+    const m = spriteMesh(sh.tex, sh.size, sh.anchor); this.scene.add(m);
+    const y = this.level.at(x, z).floor;
+    const e = { type, T, sh, m, x, z, y, vx: 0, vz: 0, vy: 0, yaw: Math.PI - a, hp: T.hp, alive: true, awake: false, state: 'idle', st: 0,
+      anim: Math.random() * 4, flash: 0, atkCd: 0.6, leapCd: 1 + Math.random() * 1.5, look: Math.random() * 0.3, deathT: 0, stuck: 0, seed: Math.random() * 10 };
+    if (type === 'crawler') { e.laser = new THREE.Mesh(this.laserGeo, this.laserMat.clone()); e.laser.visible = false; this.scene.add(e.laser); }
     this.list.push(e);
     return e;
   }
-  clear() { for (const e of this.list) { e.alive = false; e.m.root.visible = false; this.pool[e.type].push(e); } this.list = []; this._syncLegs(); }
-  get count() { return this.list.length; }
-  countOf(type) { let n = 0; for (const e of this.list) if (e.type === type) n++; return n; }
-  center(e, out) { return out.set(e.x, e.type === 'glitch' ? 0.2 : e.h + 0.02, e.z); }
+  get alive() { return this.list.filter(e => e.alive); }
+  wake(e) { if (e.awake || !e.alive) return; e.awake = true; e.state = 'chase'; this.sound.alert(e.x, e.z, e.type); }
+  noise(px, pz) { for (const e of this.list) if (e.alive && !e.awake && this.level.pathDist(e.x, e.z) <= 26) this.wake(e); }
 
-  update(dt, t, tgt) {
-    this.world.updateFlow(tgt.x, tgt.z, TYPES.glitch.pad);
-    this.world.updateFlow(tgt.x, tgt.z, TYPES.crawler.pad);
-    if (!this.frozen) for (const e of this.list) e.type === 'glitch' ? this._glitch(e, dt, tgt) : this._crawler(e, dt, tgt);
-    this._syncLegs();
-  }
-  _syncLegs() {
-    const I = this.legI; let g = 0, c = 0;
-    for (const e of this.list) {
-      if (e.type === 'glitch') {
-        if (g >= MAX_G * 6) continue;
-        e.m.root.updateMatrixWorld(true);
-        for (const L of e.m.legs) { I.gUp.setMatrixAt(g, L.lift.matrixWorld); I.gLo.setMatrixAt(g, L.knee.matrixWorld); g++; }
-      } else {
-        if (c >= MAX_C * 8) continue;
-        for (const L of e.m.legs) {
-          I.cUp.setMatrixAt(c, MX.compose(L.upP, L.upQ, ONE)); I.cSt.setMatrixAt(c, MX);
-          I.cLo.setMatrixAt(c, MX.compose(L.loP, L.loQ, SC.set(L.loS, 1, 1)));
-          I.cKn.setMatrixAt(c, MX.compose(L.knP, QI, ONE)); c++;
+  update(dt, p) {
+    const L = this.level;
+    L.updateFlow(p.x, p.z);
+    if (!this.frozen) for (const e of this.list) {
+      if (!e.alive) { if (e.deathT < 1) e.deathT += dt; continue; }
+      e.flash = Math.max(0, e.flash - dt);
+      if (!e.awake) {
+        e.look -= dt;
+        if (e.look <= 0) {
+          e.look = 0.25;
+          const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+          const facing = Math.sin(e.yaw) * dx / (d || 1) + Math.cos(e.yaw) * dz / (d || 1);
+          if (d < 30 && (facing > -0.2 || d < 7) && L.sight(e.x, e.y + e.T.eye, e.z, p.x, p.y + 1.5, p.z)) this.wake(e);
         }
+        e.anim += dt * 0.5;
+        continue;
       }
+      e.type === 'glitch' ? this._glitch(e, dt, p) : this._crawler(e, dt, p);
     }
-    I.gUp.count = I.gLo.count = g; I.cUp.count = I.cLo.count = I.cKn.count = I.cSt.count = c;
-    for (const k in I) I[k].instanceMatrix.needsUpdate = true;
+    this._render(p);
   }
 
-  _separate(e, s, k = 2) {
+  _move(e, dt, k = 9) {                         // velocity integration, collision, gravity
+    const L = this.level, ox = e.x, oz = e.z;
+    e.x += e.vx * dt; e.z += e.vz * dt;
+    L.resolve(e, e.T.r, e.T.height);
+    const g = L.groundAt(e.x, e.z, e.T.r, e.y);
+    if (g < e.y - 0.01) { e.vy -= 18 * dt; e.y = Math.max(g, e.y + e.vy * dt); } else { e.y = g; e.vy = 0; }
+    const want = Math.hypot(e.vx, e.vz) * dt, moved = Math.hypot(e.x - ox, e.z - oz);
+    e.stuck = want > 0.01 && moved < want * 0.3 ? e.stuck + dt : 0;
+    if (e.stuck > 0.4) { const t = e.vx; e.vx = -e.vz; e.vz = t; e.stuck = 0; }
+  }
+  _separate(e, s, k = 1.6) {
     for (const o of this.list) {
-      if (o === e) continue;
-      const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz), min = e.r + o.r + 0.12;
+      if (o === e || !o.alive) continue;
+      const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz), min = e.T.r + o.T.r + 0.1;
       if (d > 1e-4 && d < min) { const f = (min - d) / min * k; s.x += ox / d * f; s.z += oz / d * f; }
     }
   }
+  _chase(e, dt, p, speed, accel) {
+    const L = this.level;
+    L.steer(e.x, e.z, p.x, p.z, e.T.r, steer);
+    if (steer.door) L.tryOpenFor(steer.door, e);
+    const s = { x: steer.x, z: steer.z };
+    if (e.type === 'glitch') { const w = Math.sin(e.anim * 1.6 + e.seed) * 0.45; s.x -= steer.z * w; s.z += steer.x * w; }
+    this._separate(e, s);
+    const l = Math.hypot(s.x, s.z) || 1, k = Math.min(1, dt * accel);
+    e.vx += (s.x / l * speed - e.vx) * k; e.vz += (s.z / l * speed - e.vz) * k;
+  }
 
-  // ---------------------------------------------------------------- Glitch
-  _glitch(e, dt, tgt) {
-    const P = TYPES.glitch, m = e.m; e.r = P.r;
-    e.age += dt; e.flash = Math.max(0, e.flash - dt); e.lunge = Math.max(0, e.lunge - dt);
-    const dx = tgt.x - e.x, dz = tgt.z - e.z, d = Math.hypot(dx, dz);
-    if (d > 0.74 || tgt.harmless) {
-      this.world.steer(e.x, e.z, tgt.x, tgt.z, P.pad, steer);
-      const w = Math.sin(e.age * 6 + e.seed) * 0.5, s = { x: steer.x - steer.z * w, z: steer.z + steer.x * w };
-      this._separate(e, s);
-      const l = Math.hypot(s.x, s.z) || 1, sp = P.speed * (0.7 + 0.55 * Math.abs(Math.sin(e.age * 3.3 + e.seed)));
-      const k = Math.min(1, dt * 9);
-      e.vx += (s.x / l * sp - e.vx) * k; e.vz += (s.z / l * sp - e.vz) * k;
-    } else {
-      const k = Math.max(0, 1 - dt * 12); e.vx *= k; e.vz *= k;
-      e.atkCd -= dt;
-      if (e.atkCd <= 0) { e.atkCd = 0.65; e.lunge = 0.16; this.onHurt(7, e); }
-    }
-    e.x += e.vx * dt; e.z += e.vz * dt; this.world.resolve(e, P.r);
+  _glitch(e, dt, p) {
+    const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), dy = Math.abs(p.y - e.y);
+    e.st -= dt; e.atkCd -= dt;
+    if (d < 0.85 && dy < 0.9) {
+      e.vx *= 0.8; e.vz *= 0.8; e.state = e.atkCd < 0.25 ? 'attack' : 'chase';
+      if (e.atkCd <= 0) { e.atkCd = 0.7; this.sound.bite(e.x, e.z); this.onHurt(6, e); }
+    } else { e.state = 'chase'; this._chase(e, dt, p, TYPES.glitch.speed * (0.75 + 0.5 * Math.abs(Math.sin(e.anim * 0.8 + e.seed))), 9); }
+    this._move(e, dt);
     const sp = Math.hypot(e.vx, e.vz);
-    if (sp > 0.2 || d < 1.5) e.yaw = angLerp(e.yaw, d < 1.5 ? Math.atan2(dx, dz) : Math.atan2(e.vx, e.vz), Math.min(1, dt * 12));
-
-    e.phase += dt * (5 + sp * 6);
-    m.root.position.set(e.x, 0, e.z); m.root.rotation.y = e.yaw;
-    const amp = Math.min(1, sp / 2 + 0.2);
-    for (const L of m.legs) {
-      const ph = e.phase + ((L.k + (L.s > 0 ? 0 : 1)) & 1) * Math.PI;
-      const lf = Math.max(0, Math.cos(ph)) * 0.32 * amp;
-      L.hip.rotation.y = L.baseYaw + Math.sin(ph) * 0.42 * amp * L.s;
-      L.lift.rotation.z = 0.5 + lf; L.knee.rotation.z = -1.9 + lf * 0.5;
-    }
-    m.body.position.y = 0.17 + Math.abs(Math.sin(e.phase)) * 0.014 * Math.min(1, sp);
-    m.body.rotation.z = Math.sin(e.phase) * 0.05 * Math.min(1, sp / 2);
-    m.body.rotation.x = e.lunge > 0 ? 0.3 : 0;
-    // RGB-split flicker every so often
-    e.glitchT -= dt;
-    if (e.glitchT <= 0) { e.glitchT = 0.7 + Math.random() * 2.2; e.flick = 0.07 + Math.random() * 0.09; }
-    const on = e.flick > 0; e.flick -= dt;
-    m.ghosts[0].visible = m.ghosts[1].visible = on;
-    if (on) { m.ghosts[0].position.set(0.03 + Math.random() * 0.03, 0.01, 0); m.ghosts[1].position.set(-0.03 - Math.random() * 0.03, -0.01, 0); m.body.position.x = (Math.random() - 0.5) * 0.04; }
-    else m.body.position.x = 0;
-    m.seamMat.color.setRGB(0.22, 0.91, 1).multiplyScalar(on ? 1 + Math.random() * 5 : 2.5);
-    m.shellMat.emissive.setRGB(1, 1, 1); m.shellMat.emissiveIntensity = e.flash > 0 ? 2.2 : 0;
+    e.yaw = angLerp(e.yaw, d < 1.5 ? Math.atan2(dx, dz) : Math.atan2(e.vx, e.vz), Math.min(1, dt * 10));
+    e.anim += dt * (2 + sp * 2.6);
   }
 
-  // ---------------------------------------------------------------- Web Crawler
-  _plantFeet(e) {
-    const cy = Math.cos(e.yaw), sy = Math.sin(e.yaw);
-    for (const L of e.m.legs) { L.foot.set(e.x + L.home.x * cy + L.home.z * sy, 0, e.z - L.home.x * sy + L.home.z * cy); L.step = false; }
-  }
-  _crawler(e, dt, tgt) {
-    const P = TYPES.crawler, m = e.m; e.r = P.r;
-    e.age += dt; e.flash = Math.max(0, e.flash - dt); e.st -= dt;
-    const dx = tgt.x - e.x, dz = tgt.z - e.z, d = Math.hypot(dx, dz);
-    let tH = 0.62, face = Math.atan2(dx, dz), lock = false, laser = true;
+  _crawler(e, dt, p) {
+    const L = this.level, dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+    e.st -= dt; let face = Math.atan2(dx, dz);
     const damp = k => { const f = Math.max(0, 1 - dt * k); e.vx *= f; e.vz *= f; };
     switch (e.state) {
-      case 'stalk': {
+      case 'chase':
         e.leapCd -= dt; e.atkCd -= dt;
-        if (!tgt.harmless && d < 1.8 && e.atkCd <= 0) { e.state = 'strike'; e.st = 0.45; e.hitDone = false; break; }
-        if (!tgt.harmless && e.leapCd <= 0 && d > 3.2 && d < 11 && this.world.clear2D(e.x, e.z, tgt.x, tgt.z, 0.5)) { e.state = 'aim'; e.st = 0.75; this.sound.charge(e.x, e.z); break; }
-        if (d > 2.4 || tgt.harmless) {
-          this.world.steer(e.x, e.z, tgt.x, tgt.z, P.pad, steer);
-          const s = { x: steer.x, z: steer.z }; this._separate(e, s, 1.5);
-          const l = Math.hypot(s.x, s.z) || 1, k = Math.min(1, dt * 4);
-          e.vx += (s.x / l * P.speed - e.vx) * k; e.vz += (s.z / l * P.speed - e.vz) * k;
-          if (d > 4 || tgt.harmless) face = Math.atan2(e.vx, e.vz);
-        } else damp(6);
+        if (d < 1.9 && Math.abs(p.y - e.y) < 1.2 && e.atkCd <= 0) { e.state = 'strike'; e.st = 0.45; e.hit = false; break; }
+        if (e.leapCd <= 0 && d > 3.5 && d < 11 && Math.abs(p.y - e.y) < 1.8 && L.sight(e.x, e.y + 0.7, e.z, p.x, p.y + 1.2, p.z) && L.walkLine(e.x, e.z, p.x, p.z, 0.3)) {
+          e.state = 'aim'; e.st = 0.75; this.sound.charge(e.x, e.z); break;
+        }
+        if (d > 2.3) { this._chase(e, dt, p, TYPES.crawler.speed, 4); if (d > 4) face = Math.atan2(e.vx, e.vz); } else damp(6);
+        this._move(e, dt);
         break;
-      }
       case 'aim':
-        damp(12); tH = 0.44; lock = true;
+        damp(12); this._move(e, dt);
         if (e.st <= 0) {
-          let lx = tgt.x + (tgt.vx || 0) * 0.22, lz = tgt.z + (tgt.vz || 0) * 0.22;
-          if (!this.world.free(lx, lz, P.r)) { lx = tgt.x; lz = tgt.z; }
-          if (!this.world.free(lx, lz, P.r * 0.8) || !this.world.clear2D(e.x, e.z, lx, lz, 0.45)) { e.state = 'stalk'; e.leapCd = 0.8; break; }
-          Object.assign(e, { fx0: e.x, fz0: e.z, fx1: lx, fz1: lz, dist: Math.hypot(lx - e.x, lz - e.z), state: 'leap' });
-          e.dur = clamp(e.dist / 11, 0.42, 0.8); e.st = e.dur;
+          let tx = p.x + p.vx * 0.2, tz = p.z + p.vz * 0.2;
+          if (L.at(tx, tz).k === 0) { tx = p.x; tz = p.z; }
+          Object.assign(e, { fx0: e.x, fz0: e.z, fy0: e.y, fx1: tx, fz1: tz, fy1: L.at(tx, tz).floor, dist: Math.hypot(tx - e.x, tz - e.z), state: 'leap' });
+          e.dur = Math.min(0.8, Math.max(0.42, e.dist / 11)); e.st = e.dur;
         }
         break;
       case 'leap': {
         const u = 1 - Math.max(0, e.st) / e.dur;
         e.x = lerp(e.fx0, e.fx1, u); e.z = lerp(e.fz0, e.fz1, u); e.vx = e.vz = 0;
-        e.h = 0.62 + Math.sin(Math.PI * u) * (0.8 + e.dist * 0.08);
-        face = Math.atan2(e.fx1 - e.fx0, e.fz1 - e.fz0); laser = false;
+        e.y = lerp(e.fy0, e.fy1, u) + Math.sin(Math.PI * u) * (0.9 + e.dist * 0.08);
+        face = Math.atan2(e.fx1 - e.fx0, e.fz1 - e.fz0);
         if (e.st <= 0) {
-          this.world.resolve(e, P.r); e.h = 0.42;
-          this.fx.ring(e, 3.4); this.fx.sparks(V1.set(e.x, 0.05, e.z), UP, 36, 0xff5a30, 5, 0.55);
+          L.resolve(e, e.T.r, e.T.height); e.y = L.groundAt(e.x, e.z, e.T.r, e.y + 2);
+          this.fx.ring(e.x, e.y, e.z, 3.4); this.fx.sparks(V1.set(e.x, e.y + 0.05, e.z), UP, 30, 0xff6040, 4.5, 0.5);
           this.sound.land(e.x, e.z);
-          const pd = Math.hypot(tgt.x - e.x, tgt.z - e.z);
-          if (!tgt.harmless && pd < 2.0) this.onHurt(24, e);
-          this.onShake(Math.max(0, 0.55 - pd * 0.04));
-          e.state = 'recover'; e.st = 0.8; this._plantFeet(e);
+          const pd = Math.hypot(p.x - e.x, p.z - e.z);
+          if (pd < 2.0 && Math.abs(p.y - e.y) < 1.2) this.onHurt(22, e);
+          this.onShake(Math.max(0, 0.5 - pd * 0.04));
+          e.state = 'recover'; e.st = 0.8;
         }
         break;
       }
-      case 'recover':
-        damp(10); laser = false;
-        if (e.st <= 0) { e.state = 'stalk'; e.leapCd = 2.2 + Math.random() * 2.4; }
-        break;
+      case 'recover': damp(10); this._move(e, dt); if (e.st <= 0) { e.state = 'chase'; e.leapCd = 2.4 + Math.random() * 2.4; } break;
       case 'strike':
-        damp(10);
-        if (!e.hitDone && e.st < 0.2) { e.hitDone = true; if (d < 2.1 && !tgt.harmless) this.onHurt(12, e); }
-        if (e.st <= 0) { e.state = 'stalk'; e.atkCd = 0.9; }
+        damp(10); this._move(e, dt);
+        if (!e.hit && e.st < 0.22) { e.hit = true; if (d < 2.1 && Math.abs(p.y - e.y) < 1.2) this.onHurt(11, e); }
+        if (e.st <= 0) { e.state = 'chase'; e.atkCd = 0.9; }
         break;
     }
-    if (e.state !== 'leap') {
-      const ox = e.x, oz = e.z;
-      e.x += e.vx * dt; e.z += e.vz * dt; this.world.resolve(e, P.r);
-      const moved = Math.hypot(e.x - ox, e.z - oz), want = Math.hypot(e.vx, e.vz) * dt;
-      e.stuck = want > 0.01 && moved < want * 0.3 ? e.stuck + dt : 0;
-      if (e.stuck > 0.4) { const t = e.vx; e.vx = -e.vz; e.vz = t; e.stuck = 0; }        // sidestep out of a snag
-      const spd = Math.hypot(e.vx, e.vz);
-      e.h += (tH + Math.sin(e.age * 8) * 0.014 * Math.min(1, spd) - e.h) * Math.min(1, dt * 8);
+    e.yaw = angLerp(e.yaw, face, Math.min(1, dt * (e.state === 'aim' ? 10 : 5)));
+    e.anim += dt * (1.5 + Math.hypot(e.vx, e.vz) * 2.2);
+    // aim laser: a hard red line on you before the leap
+    const on = e.state === 'aim';
+    e.laser.visible = on;
+    if (on) {
+      const ex = e.x + Math.sin(e.yaw) * 0.35, ey = e.y + 0.5, ez = e.z + Math.cos(e.yaw) * 0.35, ty = p.y + 1.2;
+      const ddx = p.x - ex, ddy = ty - ey, ddz = p.z - ez, len = Math.hypot(ddx, ddy, ddz);
+      e.laser.position.set(ex, ey, ez); e.laser.lookAt(p.x, ty, p.z); e.laser.scale.z = len;
+      e.laser.material.opacity = 0.55 + Math.random() * 0.4;
     }
-    e.yaw = angLerp(e.yaw, face, Math.min(1, dt * (lock ? 10 : 5)));
+  }
 
-    const b = m.body, cy = Math.cos(e.yaw), sy = Math.sin(e.yaw);
-    b.position.set(e.x, e.h, e.z);
-    b.rotation.set(e.state === 'strike' ? -0.3 * Math.sin(Math.PI * clamp(1 - e.st / 0.45, 0, 1)) : e.state === 'aim' ? 0.12 : 0, e.yaw, 0);
-    b.updateMatrixWorld(true);
-
-    for (const L of m.legs) {
-      const lx = L.home.x * cy + L.home.z * sy, lz = -L.home.x * sy + L.home.z * cy;
-      if (e.state === 'leap') {
-        const k = Math.min(1, dt * 16);
-        L.foot.x += (e.x + lx * 0.6 - L.foot.x) * k; L.foot.z += (e.z + lz * 0.6 - L.foot.z) * k; L.foot.y += (e.h - 0.45 - L.foot.y) * k; L.step = false;
-      } else if (e.state === 'strike' && L.k === 0) {
-        const u = clamp(1 - e.st / 0.45, 0, 1);
-        L.foot.set(e.x + sy * 1.0 + cy * 0.28 * L.s, 0.05 + Math.sin(Math.PI * u) * 0.9, e.z + cy * 1.0 - sy * 0.28 * L.s);
-      } else if (L.step) {
-        L.t += dt / 0.15; const u = Math.min(1, L.t);
-        L.foot.lerpVectors(L.from, L.to, u); L.foot.y = Math.sin(Math.PI * u) * 0.22;
-        if (u >= 1) { L.step = false; L.foot.y = 0; }
-      } else {
-        if (L.foot.y > 0) L.foot.y = Math.max(0, L.foot.y - dt * 5);
-        const hx = e.x + lx + e.vx * 0.2, hz = e.z + lz + e.vz * 0.2;
-        const ddx = L.foot.x - hx, ddz = L.foot.z - hz;
-        if (ddx * ddx + ddz * ddz > 0.15 && !m.legs[L.nb[0]].step && !m.legs[L.nb[1]].step) {
-          L.step = true; L.t = 0; L.from.copy(L.foot); L.to.set(hx, 0, hz);
-          if (Math.random() < 0.3) this.sound.step(e.x, e.z);
-        }
+  _render(p) {
+    const cam = this.camera.position, glow = 1 + this.flash;
+    for (const e of this.list) {
+      const m = e.m; m.position.set(e.x, e.y, e.z);
+      const view = Math.atan2(cam.x - e.x, cam.z - e.z); m.rotation.y = view;
+      const rows = e.sh.rows; let row, col;
+      if (!e.alive) { const f = Math.min(3, Math.floor(e.deathT / 0.11)); row = e.sh.index.die[f]; col = 0; }
+      else {
+        let rel = view - e.yaw; rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        col = Math.round(rel / (Math.PI / 4)) % 8;
+        if (e.type === 'glitch') row = e.state === 'attack' ? e.sh.index.attack[(e.anim * 2 | 0) % 2] : e.sh.index.walk[Math.floor(e.anim) % 4];
+        else row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'leap' ? e.sh.index.leap[0] : e.state === 'strike' ? e.sh.index.strike[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
       }
-      V1.copy(L.hipLocal).applyMatrix4(b.matrixWorld);
-      this._ik(L, V1, L.foot, e);
+      setFrame(m, 8, rows, col, row);
+      const l = this.level.spriteLight(e.x, e.z) * glow * (e.flash > 0 ? 2.6 : 1);
+      m.material.color.setScalar(l);
     }
-
-    // eye laser: lazy scan while stalking, hard lock on you before a leap
-    const ep = m.eyePivot;
-    m.laser.visible = m.dot.visible = laser;
-    if (laser) {
-      if (lock) ep.lookAt(tgt.x, 1.2, tgt.z);
-      else ep.rotation.set(0.3 + Math.sin(e.age * 0.9) * 0.08, Math.sin(e.age * 1.7 + e.seed) * 0.6, 0);
-      ep.updateMatrixWorld(true);
-      ep.getWorldPosition(V2); ep.getWorldDirection(V3);
-      let len = this.world.ray(V2.x, V2.y, V2.z, V3.x, V3.y, V3.z, 16);
-      if (lock) len = Math.min(len, Math.hypot(tgt.x - V2.x, tgt.z - V2.z));
-      m.laser.scale.z = len; m.laserMat.opacity = lock ? 0.85 + Math.random() * 0.15 : 0.3;
-      m.dot.position.copy(V2).addScaledVector(V3, len - 0.02); m.dot.quaternion.copy(this.camera.quaternion);
-      m.dot.scale.setScalar(lock ? 1.6 : 0.7);
-    }
-    m.eyeMat.color.setRGB(1, 0.16, 0.16).multiplyScalar(lock ? 5 + Math.sin(e.age * 40) * 2.5 : 3);
-    m.plateMat.emissive.setRGB(1, 0.5, 0.45); m.plateMat.emissiveIntensity = e.flash > 0 ? 2.5 : 0;
   }
 
-  _ik(L, hip, foot, e) {
-    const a = CRAWLER.L1, b = CRAWLER.L2;
-    const dir = V4.subVectors(foot, hip); const raw = dir.length(); dir.divideScalar(raw || 1);
-    const d = clamp(raw, Math.abs(a - b) + 0.02, a + b - 0.002);
-    const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
-    NV.set(hip.x - e.x, 0, hip.z - e.z).normalize().multiplyScalar(0.45); NV.y = 1;
-    NV.addScaledVector(dir, -NV.dot(dir)).normalize();
-    const knee = V5.copy(hip).addScaledVector(dir, x).addScaledVector(NV, h);
-    L.upP.copy(hip); L.upQ.setFromUnitVectors(X, V3.subVectors(knee, hip).normalize());
-    L.knP.copy(knee);
-    V3.subVectors(foot, knee); const ll = V3.length();
-    L.loP.copy(knee); L.loQ.setFromUnitVectors(X, V3.divideScalar(ll || 1)); L.loS = ll / b;
-  }
-
-  // ---------------------------------------------------------------- combat
-  hitTest(o, dir, maxT) {
+  hitTest(o, d, maxT) {
     let best = maxT, hit = null;
     for (const e of this.list) {
-      if (e.type === 'glitch') { const t = raySphere(o, dir, e.x, 0.2, e.z, 0.32); if (t > 0 && t < best) { best = t; hit = e; } }
-      else {
-        let t = raySphere(o, dir, e.x, e.h, e.z, 0.55); if (t > 0 && t < best) { best = t; hit = e; }
-        t = raySphere(o, dir, e.x - Math.sin(e.yaw) * 0.56, e.h + 0.08, e.z - Math.cos(e.yaw) * 0.56, 0.42); if (t > 0 && t < best) { best = t; hit = e; }
-      }
+      if (!e.alive) continue;
+      const t = raySphere(o, d, e.x, e.y + e.T.hitY, e.z, e.T.hitR);
+      if (t > 0 && t < best) { best = t; hit = e; }
     }
     return hit ? { e: hit, t: best } : null;
   }
+  center(e, out) { return out.set(e.x, e.y + e.T.hitY, e.z); }
   damage(e, amt, dir) {
-    e.hp -= amt; e.flash = 0.07;
-    if (e.type === 'glitch') { e.vx += dir.x * 2.2; e.vz += dir.z * 2.2; }
+    if (!e.alive) return false;
+    e.hp -= amt; e.flash = 0.08; this.wake(e);
+    if (e.type === 'glitch') { e.vx += dir.x * 2.5; e.vz += dir.z * 2.5; }
     if (e.hp <= 0) { this.kill(e); return true; }
     this.sound.hit(e.x, e.z);
     return false;
   }
   kill(e) {
-    if (!e.alive) return;
-    e.alive = false; e.m.root.visible = false;
-    this.list.splice(this.list.indexOf(e), 1); this.pool[e.type].push(e); this._syncLegs();
+    e.alive = false; e.deathT = 0; this.kills++;
+    if (e.laser) e.laser.visible = false;
     const c = this.center(e, V1);
     if (e.type === 'glitch') {
-      this.fx.burst(c, 12, [0xdfe5ee, 0x1a2230, 0x38e8ff], 0.8);
-      this.fx.sparks(c, UP, 26, 0x38e8ff, 4, 0.45); this.fx.sparks(c, UP, 10, 0xffffff, 3, 0.3);
+      this.fx.burst(c, e.y, 10, [0xdfe5ee, 0x1d2a38, 0x3fd0e4], 0.8); this.fx.sparks(c, UP, 22, 0x3fd0e4, 3.5, 0.45);
       this.sound.glitchDie(e.x, e.z);
     } else {
-      this.fx.burst(c, 34, [0x2a2f38, 0xdfe5ee, 0x5a1016, 0xff3030], 1.7);
-      this.fx.sparks(c, UP, 60, 0xff5030, 6, 0.6); this.fx.sparks(c, UP, 20, 0xffd0a0, 4, 0.4);
-      this.fx.ring(e, 2.6, 0xff6030); this.onShake(0.35);
-      this.sound.crawlerDie(e.x, e.z);
+      this.fx.burst(c, e.y, 26, [0x23272e, 0xdfe5ee, 0x5a1218, 0xdc2b2b], 1.5); this.fx.sparks(c, UP, 50, 0xff6040, 5, 0.6);
+      this.fx.ring(e.x, e.y, e.z, 2.6); this.onShake(0.3); this.sound.crawlerDie(e.x, e.z);
     }
     this.onKill(e);
   }

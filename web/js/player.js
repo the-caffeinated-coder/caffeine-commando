@@ -1,137 +1,160 @@
-// The commando: movement, camera, aim assist, the Bean Rifle and its first-person animation.
+// The commando: movement over stairs and ledges, look, aim assist, weapons and the first-person sprite.
 import * as THREE from 'three';
 
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), NRM = new THREE.Vector3();
-const FWD = new THREE.Vector3();
-const EYE = 1.62, SPEED = 6.2, RADIUS = 0.36, FIRE_DT = 0.105;
-const GUN_BASE = new THREE.Vector3(0.19, -0.19, -0.36);
+const EYE = 1.6, R = 0.32, HEIGHT = 1.7, SPEED = 6.4;
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), NRM = new THREE.Vector3(), FWD = new THREE.Vector3();
+export const WEAPONS = {
+  single: { name: 'SINGLE SHOT', slot: 1, rate: 0.32, pellets: 1, spread: 0.01, dmg: 2, ammo: null, seq: [['fire', 0.07], ['idle', 0.0]], sound: 'pistol', kick: 0.012 },
+  press: { name: 'FRENCH PRESS', slot: 2, rate: 0.95, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 }
+};
 
 export class Player {
-  constructor({ gfx, world, rifle, fx, sound, hud, M }) {
-    Object.assign(this, { gfx, world, rifle, fx, sound, hud, M });
+  constructor({ gfx, sheets, fx, sound }) {
+    Object.assign(this, { gfx, sheets, fx, sound });
     this.autoFire = false; this.assist = false;
-    this.onDie = () => {};
-    gfx.vScene.add(rifle.root);
-    // weapon lighting (its own scene)
-    gfx.vScene.add(new THREE.HemisphereLight(0x8fb4ff, 0x10131a, 1.2));
-    const k = new THREE.DirectionalLight(0xdfe8ff, 1.6); k.position.set(-1, 2, 1); gfx.vScene.add(k);
-    this.vLight = new THREE.PointLight(0xffa060, 0, 2, 2); this.vLight.position.set(0.15, -0.1, -0.7); gfx.vScene.add(this.vLight);
-    this.reset(0, 11.5, 0);
+    this.onDie = () => {}; this.onNoise = () => {}; this.onMessage = () => {};
+    this.vm = {};                                                     // first-person sprite per weapon
+    for (const [id, sh] of Object.entries(sheets)) {
+      const h = 1.0, w = h * sh.w / sh.h;
+      const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
+      const tex = sh.tex.clone(); tex.needsUpdate = true; tex.repeat.set(1 / sh.frames.length, 1);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, depthTest: false }));
+      m.visible = false; gfx.overlay.add(m); this.vm[id] = { m, sh };
+    }
+    this.reset({ x: 0, z: 0, a: 0 }, 0);
   }
-
-  reset(x, z, yaw) {
-    Object.assign(this, { x, z, yaw, pitch: 0, vx: 0, vz: 0, hp: 100, alive: true, fireCd: 0, bob: 0, bobAmp: 0,
-      recoil: 0, recoilV: 0, swayX: 0, swayY: 0, heat: 0, hurtT: 0, kills: 0, punch: 0, target: null, flashT: 0 });
+  reset(start, y, keep) {
+    Object.assign(this, { x: start.x, z: start.z, y, vy: 0, camY: y + EYE, yaw: start.a, pitch: 0, vx: 0, vz: 0, alive: true, fireCd: 0, bob: 0, bobAmp: 0,
+      hurtT: 0, punch: 0, target: null, seqI: -1, seqT: 0, frame: 'idle', switchT: 0, pending: null, pushing: false, pickupT: 0, flash: 0 });
+    this.badges = new Set();
+    if (!keep) { this.hp = 100; this.owned = { single: true }; this.ammo = { beans: 0 }; this.maxAmmo = { beans: 50 }; this.weapon = 'single'; }
+    this._showWeapon();
   }
-
+  giveWeapon(id) { const fresh = !this.owned[id]; this.owned[id] = true; if (fresh) this.switchTo(id); }
+  switchTo(id) { if (!this.owned[id] || id === this.weapon || this.pending) return; this.pending = id; this.switchT = 0; }
+  cycle(dir) {
+    const ids = Object.keys(WEAPONS).filter(k => this.owned[k]); if (ids.length < 2) return;
+    const i = ids.indexOf(this.pending || this.weapon); this.switchTo(ids[(i + dir + ids.length) % ids.length]);
+  }
+  _showWeapon() { for (const [id, v] of Object.entries(this.vm)) v.m.visible = id === this.weapon; this._frame('idle'); }
+  _frame(f) {
+    this.frame = f; const v = this.vm[this.weapon]; if (!v) return;
+    const i = Math.max(0, v.sh.frames.indexOf(f)); v.m.material.map.offset.set(i / v.sh.frames.length, 0);
+  }
   hurt(n) {
     if (!this.alive) return;
-    this.hp = Math.max(0, this.hp - n); this.hurtT = 1; this.fx.shake(0.18 + n * 0.012);
-    this.sound.hurt();
-    try { if (navigator.vibrate) navigator.vibrate(n > 15 ? 70 : 35); } catch (e) {}
+    this.hp = Math.max(0, this.hp - n); this.hurtT = 1; this.fx.shake(0.15 + n * 0.012); this.sound.hurt();
+    try { if (navigator.vibrate) navigator.vibrate(n > 15 ? 70 : 30); } catch (e) {}
     if (this.hp <= 0) { this.alive = false; this.onDie(); }
   }
 
-  // nearest enemy in the crosshair. Touch: horizontal cone only (vertical aim is automatic, like the classics).
-  findTarget(enemies, cone, yawOnly) {
+  findTarget(enemies, level, cone, yawOnly) {
     const cam = this.gfx.camera; cam.getWorldDirection(FWD);
     const fy = Math.atan2(-FWD.x, -FWD.z);
     let best = null, bestA = cone;
     for (const e of enemies.list) {
+      if (!e.alive) continue;
       enemies.center(e, V1);
       const dx = V1.x - cam.position.x, dy = V1.y - cam.position.y, dz = V1.z - cam.position.z, dist = Math.hypot(dx, dy, dz);
-      if (dist > 38) continue;
-      const rad = Math.atan((e.type === 'glitch' ? 0.3 : 0.6) / dist);
-      let a;
-      if (yawOnly) { a = Math.abs(((Math.atan2(-dx, -dz) - fy + Math.PI * 3) % (Math.PI * 2)) - Math.PI); }
-      else a = Math.acos(Math.min(1, (dx * FWD.x + dy * FWD.y + dz * FWD.z) / dist));
-      a -= rad;
+      if (dist > 40) continue;
+      const rad = Math.atan(e.T.hitR / dist);
+      const a = (yawOnly ? Math.abs(((Math.atan2(-dx, -dz) - fy + Math.PI * 3) % (Math.PI * 2)) - Math.PI) : Math.acos(Math.min(1, (dx * FWD.x + dy * FWD.y + dz * FWD.z) / dist))) - rad;
       if (a >= bestA) continue;
-      if (this.world.ray(cam.position.x, cam.position.y, cam.position.z, dx / dist, dy / dist, dz / dist, dist) < dist - 0.4) continue;
+      if (!level.sight(cam.position.x, cam.position.y, cam.position.z, V1.x, V1.y, V1.z)) continue;
       bestA = a; best = e;
     }
     return best;
   }
 
-  update(dt, inp, enemies, playing) {
+  update(dt, inp, enemies, level, things, playing) {
     const cam = this.gfx.camera;
     if (playing && this.alive) {
-      // look
-      this.yaw -= inp.lx + inp.turn * 2.6 * dt; this.pitch = THREE.MathUtils.clamp(this.pitch - inp.ly, -1.3, 1.3);
-      this.swayX += (-inp.lx * 2.2 - this.swayX) * Math.min(1, dt * 9); this.swayY += (inp.ly * 2.2 - this.swayY) * Math.min(1, dt * 9);
-      // gentle aim magnetism on touch
+      this.yaw -= inp.lx + inp.turn * 2.6 * dt; this.pitch = THREE.MathUtils.clamp(this.pitch - inp.ly, -1.2, 1.2);
       if (this.assist && this.target) {
         enemies.center(this.target, V1);
-        const want = Math.atan2(-(V1.x - this.x), -(V1.z - this.z));
-        const d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        this.yaw += THREE.MathUtils.clamp(d, -0.9 * dt, 0.9 * dt);
+        const want = Math.atan2(-(V1.x - this.x), -(V1.z - this.z)), d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        this.yaw += THREE.MathUtils.clamp(d, -0.8 * dt, 0.8 * dt);
       }
-      // move
       const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
       const tx = (-sy * inp.f + cy * inp.s) * SPEED, tz = (-cy * inp.f - sy * inp.s) * SPEED;
-      const k = Math.min(1, dt * 11); this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
+      const k = Math.min(1, dt * 12); this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
       this.x += this.vx * dt; this.z += this.vz * dt;
-      this.world.resolve(this, RADIUS);
+      level.resolve(this, R, HEIGHT); things.push(this, R);
+      this.pushing = inp.f > 0.4;
+      this.pushX = -sy; this.pushZ = -cy;
+      const g = level.groundAt(this.x, this.z, R, this.y);
+      if (g < this.y - 0.01) { this.vy -= 18 * dt; this.y = Math.max(g, this.y + this.vy * dt); } else { this.y = g; this.vy = 0; }
     }
     const spd = Math.hypot(this.vx, this.vz);
     this.bobAmp += (Math.min(1, spd / SPEED) - this.bobAmp) * Math.min(1, dt * 8);
-    this.bob += dt * spd * 1.75;
-
-    // camera with bob, strafe lean, recoil punch and shake
+    this.bob += dt * spd * 1.6;
+    const eye = this.y + EYE;
+    this.camY = this.camY < eye ? Math.min(eye, this.camY + dt * 5) : eye;      // smooth step-ups, instant drops
+    if (eye - this.camY > 0.6) this.camY = eye - 0.6;
     const tr = this.fx.trauma ** 2, t = performance.now() / 1000;
-    const strafe = this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw);
-    this.punch *= Math.exp(-dt * 18);
-    cam.position.set(this.x, EYE + Math.sin(this.bob * 2) * 0.04 * this.bobAmp, this.z);
-    cam.rotation.set(this.pitch + this.punch + tr * 0.06 * Math.sin(t * 61), this.yaw + tr * 0.06 * Math.sin(t * 47 + 1), -strafe * 0.0055 + tr * 0.05 * Math.sin(t * 53 + 2));
+    this.punch *= Math.exp(-dt * 16);
+    cam.position.set(this.x, this.camY + Math.sin(this.bob * 2) * 0.035 * this.bobAmp, this.z);
+    cam.rotation.set(this.pitch + this.punch + tr * 0.05 * Math.sin(t * 61), this.yaw + tr * 0.05 * Math.sin(t * 47), tr * 0.04 * Math.sin(t * 53));
     cam.updateMatrixWorld();
     this.sound.listener(this.x, this.z, this.yaw);
 
-    // targeting and firing
+    // weapon switching: lower, swap, raise
+    if (this.pending) {
+      this.switchT += dt;
+      if (this.switchT > 0.18 && this.weapon !== this.pending) { this.weapon = this.pending; this._showWeapon(); }
+      if (this.switchT > 0.36) { this.pending = null; this.switchT = 0; }
+    }
+    const W = WEAPONS[this.weapon];
     this.fireCd -= dt;
-    this.target = enemies.count ? (this.autoFire ? this.findTarget(enemies, 0.11, true) : this.findTarget(enemies, 0.035, false)) : null;
-    if (playing && this.alive && (inp.fire || (this.autoFire && this.target)) && this.fireCd <= 0) this.fire(enemies);
-
-    this._animateGun(dt);
+    this.target = this.autoFire ? this.findTarget(enemies, level, 0.12, true) : this.findTarget(enemies, level, 0.04, false);
+    const hasAmmo = !W.ammo || this.ammo[W.ammo] > 0;
+    if (playing && this.alive && !this.pending && (inp.fire || (this.autoFire && this.target)) && this.fireCd <= 0) {
+      if (hasAmmo) this.fire(enemies, level, W);
+      else this.cycle(-1);                                            // out of beans: back to the Single Shot
+    }
+    // frame sequence after a shot
+    if (this.seqI >= 0) {
+      this.seqT -= dt;
+      if (this.seqT <= 0) {
+        this.seqI++;
+        if (this.seqI >= W.seq.length) this.seqI = -1;
+        else { const [f, d] = W.seq[this.seqI]; this._frame(f); this.seqT = d; if (f === 'pump1') this.sound.pump(); }
+      }
+    }
+    this.flash = Math.max(0, this.flash - dt * 6);
     this.hurtT = Math.max(0, this.hurtT - dt * 1.6);
+    this._placeWeapon();
   }
 
-  fire(enemies) {
-    const cam = this.gfx.camera;
-    this.fireCd = FIRE_DT;
-    const o = cam.position, dir = V2;
-    if (this.target && this.autoFire) dir.subVectors(enemies.center(this.target, V1), o).normalize();
-    else cam.getWorldDirection(dir);
-    const sp = 0.011; dir.x += (Math.random() - 0.5) * sp; dir.y += (Math.random() - 0.5) * sp; dir.z += (Math.random() - 0.5) * sp; dir.normalize();
-    const wt = this.world.ray(o.x, o.y, o.z, dir.x, dir.y, dir.z, 60, NRM);
-    const hit = enemies.hitTest(o, dir, wt);
-    const end = V3.copy(o).addScaledVector(dir, hit ? hit.t : wt);
-    // effects
-    this.rifle.muzzle.getWorldPosition(V1);
-    const muzzle = this.gfx.viewToWorld(V1, 0.55, new THREE.Vector3());
-    this.fx.tracer(muzzle, end); this.fx.muzzle(muzzle);
-    if (hit) {
-      const killed = enemies.damage(hit.e, 1, dir);
-      NRM.copy(dir).negate();
-      this.fx.sparks(end, NRM, killed ? 4 : 7, hit.e.type === 'glitch' ? 0x9ff4ff : 0xff7040, 3, 0.25);
-      this.hud.hitMark(killed);
-    } else this.fx.sparks(end, NRM, 6, 0xffb070, 3.5, 0.35);
-    this.sound.shoot();
-    this.recoilV += 5.5; this.punch += 0.006; this.heat = Math.min(1, this.heat + 0.07); this.flashT = 0.045;
-    this.fx.shake(0.025);
+  fire(enemies, level, W) {
+    const cam = this.gfx.camera, o = cam.position;
+    this.fireCd = W.rate; if (W.ammo) this.ammo[W.ammo]--;
+    this.seqI = 0; this._frame(W.seq[0][0]); this.seqT = W.seq[0][1];
+    const aim = V2;
+    if (this.target && this.autoFire) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
+    const right = V3.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
+    let anyHit = false, killed = false;
+    for (let p = 0; p < W.pellets; p++) {
+      const d = new THREE.Vector3(aim.x + (Math.random() - 0.5) * W.spread * 2, aim.y + (Math.random() - 0.5) * W.spread, aim.z + (Math.random() - 0.5) * W.spread * 2).normalize();
+      const wt = level.ray(o.x, o.y, o.z, d.x, d.y, d.z, 60, NRM);
+      const hit = enemies.hitTest(o, d, wt);
+      const end = new THREE.Vector3().copy(o).addScaledVector(d, hit ? hit.t : wt);
+      if (p < 3) this.fx.tracer(muzzle, end);
+      if (hit) { anyHit = true; if (enemies.damage(hit.e, W.dmg, d)) killed = true; this.fx.sparks(end, NRM.copy(d).negate(), 5, hit.e.type === 'glitch' ? 0x3fd0e4 : 0xff6040, 2.5, 0.25); }
+      else if (wt < 60) this.fx.sparks(end, NRM, 4, 0xffc070, 3, 0.3);
+    }
+    this.sound[W.sound](); this.onNoise();
+    this.punch += W.kick; this.flash = 1; this.fx.shake(W.pellets > 1 ? 0.08 : 0.02);
+    return { anyHit, killed };
   }
 
-  _animateGun(dt) {
-    const r = this.rifle, g = r.root;
-    this.recoilV += (-this.recoil * 260 - this.recoilV * 24) * dt; this.recoil += this.recoilV * dt;
-    const bx = Math.sin(this.bob) * 0.012 * this.bobAmp, by = -Math.abs(Math.cos(this.bob)) * 0.012 * this.bobAmp;
-    g.position.set(GUN_BASE.x + bx + this.swayX * 0.02, GUN_BASE.y + by + this.swayY * 0.02 - this.recoil * 0.01, GUN_BASE.z + this.recoil * 0.06);
-    g.rotation.set(this.recoil * 0.16 + this.swayY * 0.05 + 0.03, 0.07 + this.swayX * 0.06, this.swayX * 0.05);
-    r.liquid.rotation.y = this.swayX * 0.6; r.liquid.position.y = 0.102 + this.swayY * 0.004;
-    this.heat = Math.max(0, this.heat - dt * 0.6);
-    this.M.eCopper.color.setRGB(1, 0.54, 0.24).multiplyScalar(1.4 + this.heat * 4);
-    this.flashT -= dt;
-    r.flash.visible = this.flashT > 0;
-    if (r.flash.visible) { r.flash.rotation.z = Math.random() * Math.PI; r.flash.scale.setScalar(0.8 + Math.random() * 0.6); }
-    this.vLight.intensity = this.flashT > 0 ? 3 : 0;
+  _placeWeapon() {
+    const v = this.vm[this.weapon]; if (!v) return;
+    const a = this.gfx.aspect, sw = this.switchT > 0 ? Math.sin(Math.min(1, this.switchT / 0.36) * Math.PI) : 0;
+    const bx = Math.sin(this.bob) * 0.07 * this.bobAmp, by = -Math.abs(Math.cos(this.bob)) * 0.05 * this.bobAmp;
+    v.m.position.set(bx, -1.04 + by - sw * 0.7 + (this.frame === 'fire' ? 0.03 : 0), 0);
+    v.m.material.color.setScalar(this.alive ? 1 + this.flash * 0.35 : 0.6);
+    v.m.visible = this.alive || this.hp > -999;
   }
 }
