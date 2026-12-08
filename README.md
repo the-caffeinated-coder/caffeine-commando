@@ -9,9 +9,10 @@ A retro first-person shooter for phones and browsers: real 3D levels with pixel 
 Plain HTML and JavaScript modules in `web/`, no build step. Modules need to be served over HTTP:
 
 ```bash
-cd web && python3 -m http.server 8000
-# open http://localhost:8000
+tools/play.sh          # serves web/ on port 8000, opens the browser, logs each request
 ```
+
+Or by hand: `cd web && python3 -m http.server 8000`, then open `http://localhost:8000`.
 
 Needs WebGL 2. LibreWolf and hardened Firefox switch it off: set `webgl.disabled` to `false` in `about:config`.
 
