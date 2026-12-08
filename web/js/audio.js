@@ -1,0 +1,74 @@
+// Synthesized sound: no audio files. Positional sounds pan and fade with distance.
+export class Sound {
+  constructor() { this.ctx = null; this.on = true; this.lx = 0; this.lz = 0; this.lyaw = 0; }
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { this.ctx = new AC(); } catch (e) { return; }
+      const c = this.ctx;
+      this.master = c.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      this.master.connect(comp); comp.connect(c.destination);
+      const n = c.sampleRate * 2 | 0; this.noise = c.createBuffer(1, n, c.sampleRate);
+      const d = this.noise.getChannelData(0); let b = 0;
+      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = i & 1 ? w : b * 3.5; }
+      this._hum();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ctx.currentTime, 0.05); }
+  listener(x, z, yaw) { this.lx = x; this.lz = z; this.lyaw = yaw; }
+  get ready() { return this.ctx && this.ctx.state === 'running'; }
+
+  _out(x, z) {                                  // gain + pan node for a world position (or centred)
+    const c = this.ctx, g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null;
+    if (x !== undefined) {
+      const dx = x - this.lx, dz = z - this.lz, d = Math.hypot(dx, dz);
+      g.gain.value = 1 / (1 + d * 0.18);
+      if (p) p.pan.value = Math.max(-0.9, Math.min(0.9, (dx * Math.cos(this.lyaw) - dz * Math.sin(this.lyaw)) / (d + 1)));
+    }
+    if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    return g;
+  }
+  _osc(type, f0, f1, dur, vol, out, t0 = 0) {
+    const c = this.ctx, t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.03);
+  }
+  _noise(type, f0, f1, q, dur, vol, out, t0 = 0) {
+    const c = this.ctx, t = c.currentTime + t0, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.03);
+  }
+  _hum() {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0.05;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start();
+    for (const [hz, v] of [[50, 0.018], [100.4, 0.012], [7100, 0.0012]]) { const o = c.createOscillator(), og = c.createGain(); o.frequency.value = hz; og.gain.value = v; o.connect(og); og.connect(this.master); o.start(); }
+  }
+
+  shoot() {
+    if (!this.ready) return; const o = this._out(), r = 0.92 + Math.random() * 0.16;
+    this._osc('sine', 170 * r, 46, 0.11, 0.42, o); this._noise('bandpass', 2400 * r, 900, 0.8, 0.07, 0.32, o); this._osc('square', 2600 * r, 1800, 0.018, 0.04, o);
+  }
+  hit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('triangle', 1500, 900, 0.05, 0.16, o); this._noise('highpass', 4000, 3000, 0.7, 0.04, 0.1, o); }
+  glitchDie(x, z) {
+    if (!this.ready) return; const o = this._out(x, z);
+    this._noise('bandpass', 3200, 500, 1.2, 0.24, 0.5, o); this._osc('square', 900, 110, 0.2, 0.1, o); this._osc('square', 1400, 300, 0.07, 0.06, o, 0.05);
+  }
+  crawlerDie(x, z) {
+    if (!this.ready) return; const o = this._out(x, z);
+    this._osc('sine', 95, 28, 0.6, 0.6, o); this._noise('lowpass', 1400, 120, 0.7, 0.55, 0.7, o);
+    this._osc('triangle', 523, 500, 0.7, 0.07, o); this._osc('triangle', 741, 700, 0.6, 0.05, o);
+  }
+  charge(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sawtooth', 160, 900, 0.62, 0.09, o); this._noise('bandpass', 600, 2400, 4, 0.6, 0.12, o); }
+  land(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 80, 32, 0.4, 0.7, o); this._noise('lowpass', 700, 90, 0.7, 0.4, 0.7, o); }
+  hurt() { if (!this.ready) return; const o = this._out(); this._osc('sine', 130, 55, 0.22, 0.5, o); this._noise('lowpass', 600, 150, 0.7, 0.2, 0.35, o); }
+  door(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 1100, 260, 1.5, 0.45, 0.35, o); this._osc('sine', 60, 50, 0.4, 0.12, o); }
+  step(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('square', 1900 + Math.random() * 500, 1500, 0.02, 0.025, o); }
+  die() { if (!this.ready) return; const o = this._out(); this._osc('sawtooth', 300, 40, 1.1, 0.14, o); this._noise('lowpass', 900, 60, 0.7, 1.0, 0.3, o); }
+}
