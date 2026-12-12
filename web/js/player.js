@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 
 const EYE = 1.6, R = 0.32, HEIGHT = 1.7, SPEED = 6.4;
+// Touch aims the old way: you only turn, the view stays level (tipped down a little so small bugs
+// close by stay on screen), and shots find the height of whatever bug is lined up left to right.
+export const FLAT_PITCH = -0.1, FLAT_CONE = 0.1;
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), NRM = new THREE.Vector3(), FWD = new THREE.Vector3();
 export const WEAPONS = {
   single: { name: 'SINGLE SHOT', slot: 1, rate: 0.32, pellets: 1, spread: 0.01, dmg: 2, ammo: null, seq: [['fire', 0.07], ['idle', 0.0]], sound: 'pistol', kick: 0.012 },
@@ -15,7 +18,7 @@ export const WEAPONS = {
 export class Player {
   constructor({ gfx, sheets, fx, sound }) {
     Object.assign(this, { gfx, sheets, fx, sound });
-    this.autoFire = false; this.assist = false;
+    this.autoFire = false; this.assist = false; this.flat = false;      // flat: Doom-style aiming (touch)
     this.onDie = () => {}; this.onNoise = () => {}; this.onMessage = () => {}; this.onLaunch = () => {};
     this.vm = {};                                                     // first-person sprite per weapon
     for (const [id, sh] of Object.entries(sheets)) {
@@ -82,7 +85,8 @@ export class Player {
   update(dt, inp, enemies, level, things, playing) {
     const cam = this.gfx.camera;
     if (playing && this.alive) {
-      this.yaw -= inp.lx + inp.turn * 2.6 * dt; this.pitch = THREE.MathUtils.clamp(this.pitch - inp.ly, -1.2, 1.2);
+      this.yaw -= inp.lx + inp.turn * 2.6 * dt;
+      this.pitch = this.flat ? FLAT_PITCH : THREE.MathUtils.clamp(this.pitch - inp.ly, -1.2, 1.2);
       if (this.assist && this.target) {
         enemies.center(this.target, V1);
         const want = Math.atan2(-(V1.x - this.x), -(V1.z - this.z)), d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -119,7 +123,7 @@ export class Player {
     }
     const W = WEAPONS[this.weapon];
     this.fireCd -= dt;
-    this.target = this.autoFire ? this.findTarget(enemies, level, 0.12, true) : this.findTarget(enemies, level, this.assist ? 0.06 : 0.04, false);
+    this.target = this.autoFire || this.flat ? this.findTarget(enemies, level, this.autoFire ? 0.12 : FLAT_CONE, true) : this.findTarget(enemies, level, 0.04, false);
     const hasAmmo = !W.ammo || this.ammo[W.ammo] > 0;
     if (playing && this.alive && !this.pending && (inp.fire || (this.autoFire && this.target)) && this.fireCd <= 0) {
       if (hasAmmo) this.fire(enemies, level, W);
@@ -144,7 +148,7 @@ export class Player {
     this.fireCd = W.rate; if (W.ammo) this.ammo[W.ammo]--;
     this.seqI = 0; this._frame(W.seq[0][0]); this.seqT = W.seq[0][1];
     const aim = V2;
-    if (this.target && (this.autoFire || this.assist)) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
+    if (this.target && (this.autoFire || this.flat)) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
     const right = V3.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : this.weapon === 'grinder' ? 0.03 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
     if (W.projectile) {                          // the pod flies from your eye along your aim (it's drawn once it clears the barrel)

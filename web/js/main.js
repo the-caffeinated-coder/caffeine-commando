@@ -39,7 +39,7 @@ function boot() {
   const fx = new Fx(gfx.scene), sound = new Sound(), hud = new Hud();
   sound.on = store.get('cc.sound', '1') === '1';
   const player = new Player({ gfx, sheets: sheets.weapons, fx, sound });
-  player.assist = coarse; player.autoFire = store.get('cc.auto', '0') === '1';
+  player.assist = player.flat = coarse; player.autoFire = store.get('cc.auto', '0') === '1';   // touch: Doom-style aiming; desktop: full mouselook
   document.body.classList.toggle('touch', coarse);
   const roast = new Roast({ scene: gfx.scene, camera: gfx.camera, fx, sound });
   player.onLaunch = (o, d) => roast.launch(o, d);
@@ -85,7 +85,7 @@ function boot() {
   }
 
   // ---- menus
-  const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> AIM<br><b>HOLD FIRE</b> SHOOT (DRAG IT TO AIM) &nbsp; <b>TAP AMMO</b> SWITCH WEAPON &nbsp; <b>AUTO</b> AUTO-FIRE'
+  const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> TURN &nbsp; AIM UP/DOWN IS AUTOMATIC<br><b>HOLD FIRE</b> SHOOT (DRAG IT TO TURN) &nbsp; <b>TAP AMMO</b> SWITCH WEAPON &nbsp; <b>AUTO</b> AUTO-FIRE'
     : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 3 4 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
   function showTitle() {
     state = 'title'; hud.show(false); input.enabled = false; input.unlock();

@@ -24,7 +24,7 @@ Needs WebGL 2. LibreWolf and hardened Firefox switch it off: set `webgl.disabled
 |---|---|---|
 | Move | Left thumb (floating stick) | W A S D |
 | Aim | Right thumb drag | Mouse (click to lock) |
-| Fire | Hold the FIRE button; drag it to aim while firing. Shots go to the bug nearest your crosshair | Click or Space |
+| Fire | Hold the FIRE button; drag it to turn while firing. Aiming is Doom-style: you only turn, and shots find the height of the bug lined up with your crosshair | Click or Space |
 | Weapons | Tap the ammo panel | 1, 2, 3, 4, Q or mouse wheel |
 | Other | Buttons: pixel size, sound, AUTO (auto-fire, off by default), pause | P pause · G pixel size · M sound · T auto-fire |
 
