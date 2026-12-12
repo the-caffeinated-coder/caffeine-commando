@@ -63,7 +63,7 @@ export class Fx {
     for (const t of this.tracers) {
       if (!t.on) continue;
       t.s += dt * 110;
-      const head = Math.min(t.s, t.dist), tail = Math.max(0, head - 0.7);
+      const head = Math.min(t.s, t.dist), tail = Math.max(0, t.s - 0.7);      // the tail runs on past the head, so the streak shrinks to nothing where it lands
       if (tail >= t.dist) { t.on = false; t.m.visible = false; continue; }
       V.copy(t.from).addScaledVector(t.dir, (head + tail) / 2); t.m.position.copy(V);
       V.copy(t.from).addScaledVector(t.dir, head); t.m.lookAt(V); t.m.scale.set(0.02, 0.02, Math.max(0.01, head - tail));

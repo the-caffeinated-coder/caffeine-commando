@@ -170,6 +170,7 @@ with sync_playwright() as pw:
     check('phone: dragging FIRE turns', js(page, 'c.player.yaw') > y1 + 0.2, f"{y1:.2f} -> {js(page, 'c.player.yaw'):.2f}")
     touch('touchEnd', []); js(page, 'window.__shots = 0'); js(page, 'c.sim(1.0)')
     check('phone: letting go of FIRE stops firing', js(page, 'window.__shots') == 0, js(page, 'window.__shots'))
+    check('phone: shot tracers vanish once they land (no streaks left on the floor)', js(page, 'c.player.fx.tracers.every(t => !t.on && !t.m.visible)'), js(page, 'c.player.fx.tracers.filter(t => t.m.visible).length'))
     js(page, 'window.__shots = 0'); touch('touchStart', [(3, 600, 200)]); touch('touchEnd', []); js(page, 'c.sim(0.3)')
     check('phone: a quick tap on the look side does not fire', js(page, 'window.__shots') == 0, js(page, 'window.__shots'))
     touch('touchStart', [(4, 600, 120)])
