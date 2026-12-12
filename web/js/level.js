@@ -1,12 +1,18 @@
 // Grid levels: geometry with floor/ceiling heights, baked per-vertex light, doors, triggers,
 // and the world queries everything else uses (collision, ray casts, line of sight, pathfinding).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEX_SCALE, BOTTOM_ANCHORED } from './textures.js';
 
 export const STEP = 0.45;                 // highest ledge you can walk up
 const WALL = 0, FLOOR = 1, DOOR = 2;
 const WALLCELL = { k: WALL, tex: 'wallSteel', floor: 0, ceil: 0 };
-const DOOR_TEX = { D: 'door', R: 'doorRed', S: 'wallCrack', A: 'wallOffice' };
+// doors: D opens on approach; R / U need the red / blue badge; S is a secret you push; A / a open from a trigger.
+// A level can retexture any type with def.doorTex (e.g. an ambush door that matches its wall).
+const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice' };
+const BADGE = { R: 'red', U: 'blue' };
+// thing letters -> [enemy type, lowest difficulty it appears on]  (0 decaf, 1 regular, 2 espresso)
+const SPAWN = { g: ['glitch', 0], G: ['glitch', 1], q: ['glitch', 2], w: ['crawler', 0], W: ['crawler', 1], X: ['crawler', 2], o: ['popup', 0], O: ['popup', 1], Q: ['popup', 2] };
 const AMB_TINT = [0.82, 0.9, 1.0];
 const SIDES = [                            // [dx, dz, BL(x,z), BR(x,z), u axis sign]
   [0, -1, [0, 0], [1, 0]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]], [1, 0, [1, 0], [1, 1]]
@@ -78,9 +84,9 @@ export class Level {
         for (const d of g.cells) { const dd = Math.hypot(d.x + 0.5 - player.x, d.z + 0.5 - player.z); if (dd < near) { near = dd; nc = d; } }
         const facing = ((nc.x + 0.5 - player.x) * (player.pushX || 0) + (nc.z + 0.5 - player.z) * (player.pushZ || 0)) / (near || 1);
         if (g.type === 'D' && near < 2.0) { g.target = 1; this.onDoor(g); }
-        else if (g.type === 'R' && near < 2.0) {
-          if (player.badges.has('red')) { g.target = 1; this.onDoor(g); }
-          else if (g.msgT <= 0) { this.onMessage('RED ACCESS BADGE REQUIRED', true); g.msgT = 2.5; }
+        else if (BADGE[g.type] && near < 2.0) {
+          if (player.badges.has(BADGE[g.type])) { g.target = 1; this.onDoor(g); }
+          else if (g.msgT <= 0) { this.onMessage(BADGE[g.type].toUpperCase() + ' ACCESS BADGE REQUIRED', true); g.msgT = 2.5; }
         } else if (g.type === 'S' && near < 1.3 && player.pushing && facing > 0.6) {
           g.push += dt; if (g.push > 0.25) { g.target = 1; this.onDoor(g); }
         } else g.push = 0;
@@ -98,6 +104,19 @@ export class Level {
     const dx = x1 - x0, dz = z1 - z0, n = Math.ceil(Math.hypot(dx, dz) / 0.35);
     for (let i = 1; i < n; i++) { const c = this.at(x0 + dx * i / n, z0 + dz * i / n); if (c.k === WALL) return false; }
     return true;
+  }
+  // can the camera at (x0, z0) see any of a sprite of width w at (x1, z1)? (2D, through walls only;
+  // used to skip drawing sprites in other rooms)
+  canSee(x0, z0, x1, z1, w) {
+    const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz);
+    if (d < 1.5) return true;
+    const px = -dz / d * w / 2, pz = dx / d * w / 2, n = Math.ceil(d / 0.45);
+    for (const k of [0, 1, -1]) {
+      const ex = x1 + px * k, ez = z1 + pz * k; let ok = true;
+      for (let i = 1; i < n; i++) { if (this.at(x0 + (ex - x0) * i / n, z0 + (ez - z0) * i / n).k === WALL) { ok = false; break; } }
+      if (ok) return true;
+    }
+    return false;
   }
   light(x, y, z, out) {
     const c = this.at(x, z), amb = c.zone ? c.zone.amb : 0.15;
@@ -180,7 +199,7 @@ export class Level {
   _buildDoors() {
     const lit = [0, 0, 0];
     for (const g of this.doors) {
-      const key = DOOR_TEX[g.type], mat = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true });
+      const key = (this.def.doorTex || {})[g.type] || DOOR_TEX[g.type], mat = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true });
       this.materials.push(mat);
       g.cells.forEach((d, i) => {
         const h = d.ceil - d.floor, T = 0.22;
@@ -198,32 +217,28 @@ export class Level {
     }
   }
 
-  _buildFixtures() {
-    const mats = {};
-    const mat = c => mats[c] || (mats[c] = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15), fog: false }));
-    const housing = new THREE.MeshBasicMaterial({ color: 0x23272e, vertexColors: false });
+  _buildFixtures() {                       // light fittings, merged into one mesh per colour to keep draw calls low
+    const parts = new Map(), add = (key, geo) => { const l = parts.get(key) || []; l.push(geo); parts.set(key, l); };
     for (const L of this.lights) {
+      const hex = L.c.getHex();
       if (L.fixture === 'tube') {
-        const along = this.at(L.x, L.z), alongX = true;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 1.8 : 0.22, 0.06, alongX ? 0.22 : 1.8), mat(L.c.getHex()));
-        m.position.set(L.x, L.y - 0.03, L.z); this.group.add(m);
-        const hsg = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.03, 0.34), housing); hsg.position.set(L.x, L.y + 0.005, L.z); this.group.add(hsg);
-      } else if (L.fixture === 'beacon' || L.fixture === 'lamp') {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), mat(L.c.getHex())); m.position.set(L.x, L.y, L.z); this.group.add(m);
-        if (L.fixture === 'beacon') this.beacons = (this.beacons || []).concat(m);
-      }
+        add(hex, new THREE.BoxGeometry(1.8, 0.06, 0.22).translate(L.x, L.y - 0.03, L.z));
+        add('housing', new THREE.BoxGeometry(2.0, 0.03, 0.34).translate(L.x, L.y + 0.005, L.z));
+      } else if (L.fixture === 'beacon' || L.fixture === 'lamp') add(hex, new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(L.x, L.y, L.z));
+    }
+    for (const [key, list] of parts) {
+      const mat = key === 'housing' ? new THREE.MeshBasicMaterial({ color: 0x23272e }) : new THREE.MeshBasicMaterial({ color: new THREE.Color(key).multiplyScalar(1.15), fog: false });
+      this.group.add(new THREE.Mesh(mergeGeometries(list, false), mat));
     }
   }
   setFlash(k) { for (const m of this.materials) m.color.setScalar(1 + k); }
 
   // ---------------------------------------------------------------- things
   _things() {
-    const d = this.diff, keep = k => ({ g: true, G: d >= 1, q: d >= 2, w: true, W: d >= 1 })[k];
     this.start = { x: 2, z: 2, a: 0 }; this.spawns = []; this.items = [];
     for (const [k, x, z, a] of this.def.things) {
       if (k === 'P') this.start = { x, z, a };
-      else if ('gGq'.includes(k)) { if (keep(k)) this.spawns.push({ type: 'glitch', x, z, a }); }
-      else if ('wW'.includes(k)) { if (keep(k)) this.spawns.push({ type: 'crawler', x, z, a }); }
+      else if (SPAWN[k]) { if (this.diff >= SPAWN[k][1]) this.spawns.push({ type: SPAWN[k][0], x, z, a }); }
       else this.items.push({ k, x, z });
     }
   }

@@ -2,7 +2,7 @@
 // Enemies: 8 view angles per frame (death frames from the front). Pickups: one 3/4 view. Weapons: first-person frames.
 import * as THREE from 'three';
 import { nearest, P } from './palette.js';
-import { glitchRig, poseGlitch, crawlerRig, poseCrawler, singleShotModel, poseSingleShot, frenchPressModel, poseFrenchPress, pickupModels } from './models.js';
+import { glitchRig, poseGlitch, crawlerRig, poseCrawler, popupRig, posePopup, singleShotModel, poseSingleShot, frenchPressModel, poseFrenchPress, grinderModel, poseGrinder, pickupModels } from './models.js';
 
 const OUTLINE = [7, 8, 10];
 const toSRGB = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
@@ -107,7 +107,9 @@ export class SpriteBaker {
       frames: [['walk', 0, 1], ['walk', 1, 1], ['walk', 2, 1], ['walk', 3, 1], ['attack', 0, 1], ['attack', 1, 1], ['die', 0, 0], ['die', 1, 0], ['die', 2, 0], ['die', 3, 0]] });
     const crawler = this.bakeEnemy(crawlerRig(M), poseCrawler, { px: 112, size: 2.6, elev: 0.22,
       frames: [['walk', 0, 1], ['walk', 1, 1], ['walk', 2, 1], ['walk', 3, 1], ['aim', 0, 1], ['leap', 0, 1], ['strike', 0, 1], ['die', 0, 0], ['die', 1, 0], ['die', 2, 0], ['die', 3, 0]] });
-    return { glitch, crawler };
+    const popup = this.bakeEnemy(popupRig(M), posePopup, { px: 88, size: 2.3, elev: 0.12,
+      frames: [['idle', 0, 1], ['aim', 0, 1], ['fire', 0, 1], ['die', 0, 0], ['die', 1, 0], ['die', 2, 0], ['die', 3, 0]] });
+    return { glitch, crawler, popup };
   }
   bakePickups(M) {
     const models = pickupModels(M), keys = Object.keys(models), px = 56;
@@ -127,7 +129,8 @@ export class SpriteBaker {
   // first-person weapon frames, drawn bottom-anchored in the overlay
   bakeWeapons(M) {
     const W = 200, H = 150, cam = this.persp; cam.aspect = W / H; cam.fov = 50; cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const defs = [['single', singleShotModel(M), poseSingleShot, ['idle', 'fire']], ['press', frenchPressModel(M), poseFrenchPress, ['idle', 'fire', 'pump1', 'pump2']]];
+    const defs = [['single', singleShotModel(M), poseSingleShot, ['idle', 'fire']], ['press', frenchPressModel(M), poseFrenchPress, ['idle', 'fire', 'pump1', 'pump2']],
+      ['grinder', grinderModel(M), poseGrinder, ['idle', 'fire', 'spin']]];
     const out = {};
     for (const [id, model, pose, frames] of defs) {
       const sheet = this._sheet(frames.length, 1, W, H);

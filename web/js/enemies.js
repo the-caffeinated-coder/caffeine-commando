@@ -1,13 +1,37 @@
 // Enemies as 8-angle billboard sprites. They wait where the level puts them until they see or hear you.
 import * as THREE from 'three';
 import { spriteMesh, setFrame } from './sprites.js';
+import { P } from './palette.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TYPES = {
   glitch:  { hp: 3,  r: 0.3,  height: 0.5, speed: 3.5, eye: 0.3, hitY: 0.22, hitR: 0.34 },
-  crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 }
+  crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 },
+  popup:   { hp: 5,  r: 0.35, height: 1.8, speed: 0,   eye: 1.4, hitY: 1.38, hitR: 0.5, sink: 1.85 }
 };
+const BOLT = { speed: 9.5, dmg: 9, life: 5 };
+// tiny pixel textures for the Pop-up's floor hatch and its error bolt
+function pixTex(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g);
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const box = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+function hatchTex() {
+  return pixTex(32, 32, g => {
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const edge = i < 3 || j < 3 || i > 28 || j > 28; box(g, i, j, 1, 1, edge ? (((i + j) % 6) < 3 ? P.y3 : P.k1) : P.k4); }
+    box(g, 3, 3, 26, 1, P.k6); box(g, 3, 3, 1, 26, P.k6); box(g, 3, 28, 26, 1, P.k2); box(g, 28, 3, 1, 26, P.k2);
+    box(g, 15, 4, 2, 24, P.k1); box(g, 4, 15, 24, 2, P.k1);
+    for (const [x, y] of [[7, 7], [23, 7], [7, 23], [23, 23]]) box(g, x, y, 2, 2, P.k8);
+  });
+}
+function boltTex() {
+  return pixTex(12, 12, g => {
+    box(g, 0, 0, 12, 12, P.r3); box(g, 0, 0, 12, 1, P.r5); box(g, 0, 0, 1, 12, P.r5); box(g, 0, 11, 12, 1, P.r1); box(g, 11, 0, 1, 12, P.r1);
+    for (let i = 0; i < 6; i++) { box(g, 3 + i, 3 + i, 1, 1, P.w1); box(g, 8 - i, 3 + i, 1, 1, P.w1); }
+  });
+}
 const steer = { x: 0, z: 0, door: null };
-const V1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const V1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), NRM = new THREE.Vector3();
 const lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 function raySphere(o, d, cx, cy, cz, r) {
@@ -23,22 +47,44 @@ export class Enemies {
     this.flash = 0;
     const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
     this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
+    this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.hatches = null; this.hatchTex = null;
   }
-  dispose() { for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); } this.list = []; }
+  dispose() {
+    for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); if (e.hatch) this.scene.remove(e.hatch); }
+    for (const b of this.bolts) this.scene.remove(b.m);
+    if (this.hatches) this.scene.remove(this.hatches);
+    this.list = []; this.bolts = [];
+  }
 
-  spawnAll(spawns) { for (const s of spawns) this.spawn(s.type, s.x, s.z, s.a); this.total = this.list.length; }
-  spawn(type, x, z, a = 0) {
+  spawnAll(spawns) {
+    const hatches = [];                            // the level's Pop-up hatches never move: one merged mesh
+    for (const s of spawns) this.spawn(s.type, s.x, s.z, s.a, hatches);
+    if (hatches.length) {
+      const geo = mergeGeometries(hatches, false);
+      this.hatches = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this._hatchMap(), vertexColors: true })); this.scene.add(this.hatches);
+    }
+    this.total = this.list.length;
+  }
+  _hatchMap() { return this.hatchTex || (this.hatchTex = hatchTex()); }
+  spawn(type, x, z, a = 0, hatches = null) {
     const T = TYPES[type], sh = this.sheets[type];
     const m = spriteMesh(sh.tex, sh.size, sh.anchor); this.scene.add(m);
     const y = this.level.at(x, z).floor;
     const e = { type, T, sh, m, x, z, y, vx: 0, vz: 0, vy: 0, yaw: Math.PI - a, hp: T.hp, alive: true, awake: false, state: 'idle', st: 0,
       anim: Math.random() * 4, flash: 0, atkCd: 0.6, leapCd: 1 + Math.random() * 1.5, look: Math.random() * 0.3, deathT: 0, stuck: 0, seed: Math.random() * 10 };
     if (type === 'crawler') { e.laser = new THREE.Mesh(this.laserGeo, this.laserMat.clone()); e.laser.visible = false; this.scene.add(e.laser); }
+    if (type === 'popup') {                        // hides under a floor hatch until it pops up
+      e.rise = 0; e.state = 'down'; e.cd = 0.3 + Math.random() * 0.8; e.hy = T.hitY - T.sink; m.visible = false;
+      const hg = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), l = this.level.spriteLight(x, z) * 1.1;
+      hg.setAttribute('color', new THREE.Float32BufferAttribute(new Array(hg.attributes.position.count * 3).fill(l), 3));
+      if (hatches) hatches.push(hg);
+      else { e.hatch = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ map: this._hatchMap(), vertexColors: true })); this.scene.add(e.hatch); }
+    }
     this.list.push(e);
     return e;
   }
   get alive() { return this.list.filter(e => e.alive); }
-  wake(e) { if (e.awake || !e.alive) return; e.awake = true; e.state = 'chase'; this.sound.alert(e.x, e.z, e.type); }
+  wake(e) { if (e.awake || !e.alive) return; e.awake = true; if (e.type !== 'popup') e.state = 'chase'; this.sound.alert(e.x, e.z, e.type); }
   noise(px, pz) { for (const e of this.list) if (e.alive && !e.awake && this.level.pathDist(e.x, e.z) <= 26) this.wake(e); }
 
   update(dt, p) {
@@ -53,13 +99,14 @@ export class Enemies {
           e.look = 0.25;
           const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
           const facing = Math.sin(e.yaw) * dx / (d || 1) + Math.cos(e.yaw) * dz / (d || 1);
-          if (d < 30 && (facing > -0.2 || d < 7) && L.sight(e.x, e.y + e.T.eye, e.z, p.x, p.y + 1.5, p.z)) this.wake(e);
+          if (d < 30 && (facing > -0.2 || d < 7 || e.type === 'popup') && L.sight(e.x, e.y + e.T.eye, e.z, p.x, p.y + 1.5, p.z)) this.wake(e);
         }
         e.anim += dt * 0.5;
         continue;
       }
-      e.type === 'glitch' ? this._glitch(e, dt, p) : this._crawler(e, dt, p);
+      if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else this._popup(e, dt, p);
     }
+    if (!this.frozen) this._bolts(dt, p);
     this._render(p);
   }
 
@@ -163,10 +210,65 @@ export class Enemies {
     }
   }
 
+  // Pop-up: down (hidden, can't be hit) -> rise -> aim (title bar goes red) -> fire -> hold -> sink -> down
+  _popup(e, dt, p) {
+    const T = e.T, L = this.level, dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+    e.st -= dt;
+    switch (e.state) {
+      case 'down':
+        e.rise = Math.max(0, e.rise - dt / 0.3); e.cd -= dt; e.look -= dt;
+        if (e.cd <= 0 && e.look <= 0) {
+          e.look = 0.2;
+          if (d > 1.2 && d < 28 && L.sight(e.x, e.y + T.eye, e.z, p.x, p.y + 1.4, p.z)) { e.state = 'rise'; this.sound.popRise(e.x, e.z); }
+        }
+        break;
+      case 'rise': e.rise = Math.min(1, e.rise + dt / 0.28); if (e.rise >= 1) { e.state = 'aim'; e.st = 0.55; this.sound.popAim(e.x, e.z); } break;
+      case 'aim': if (e.st <= 0) { this._fireBolt(e, p); e.state = 'fire'; e.st = 0.16; } break;
+      case 'fire': if (e.st <= 0) { e.state = 'hold'; e.st = 0.45; } break;
+      case 'hold': if (e.st <= 0) e.state = 'sink'; break;
+      case 'sink': e.rise = Math.max(0, e.rise - dt / 0.3); if (e.rise <= 0) { e.state = 'down'; e.cd = 1.1 + Math.random() * 1.3; } break;
+    }
+    if (e.state !== 'down') e.yaw = angLerp(e.yaw, Math.atan2(dx, dz), Math.min(1, dt * 6));
+    e.hy = T.hitY - (1 - e.rise) * T.sink;
+  }
+  _fireBolt(e, p) {
+    if (!this.boltMat) this.boltMat = new THREE.MeshBasicMaterial({ map: boltTex(), fog: false });
+    let b = this.bolts.find(q => !q.on);
+    if (!b) { b = { m: new THREE.Mesh(this.boltGeo, this.boltMat), pos: new THREE.Vector3(), dir: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
+    const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    b.pos.set(e.x + fx * 0.15 - fz * 0.29, e.y + 1.38, e.z + fz * 0.15 + fx * 0.29);
+    b.dir.set(p.x - b.pos.x, p.y + 1.25 - b.pos.y, p.z - b.pos.z).normalize();
+    b.on = true; b.t = 0; b.m.visible = true; b.m.position.copy(b.pos);
+    this.sound.popFire(e.x, e.z);
+  }
+  _bolts(dt, p) {
+    const L = this.level, cam = this.camera;
+    for (const b of this.bolts) {
+      if (!b.on) continue;
+      b.t += dt;
+      const step = BOLT.speed * dt, wt = L.ray(b.pos.x, b.pos.y, b.pos.z, b.dir.x, b.dir.y, b.dir.z, step, NRM);
+      // the player: a 0.4 m-radius column from the floor to head height
+      let hitP = false;
+      for (let i = 1; i <= 3 && !hitP; i++) {
+        const k = Math.min(wt, step) * i / 3, x = b.pos.x + b.dir.x * k, y = b.pos.y + b.dir.y * k, z = b.pos.z + b.dir.z * k;
+        if (p.alive && Math.hypot(x - p.x, z - p.z) < 0.4 && y > p.y && y < p.y + 1.9) { hitP = true; b.pos.set(x, y, z); }
+      }
+      if (hitP) { this.onHurt(BOLT.dmg, null); this.fx.sparks(b.pos, V1.set(-b.dir.x, 0.3, -b.dir.z), 10, 0xff5040, 3, 0.3); b.on = false; b.m.visible = false; continue; }
+      if (wt < step || b.t > BOLT.life) {
+        b.pos.addScaledVector(b.dir, wt); this.fx.sparks(b.pos, NRM, 12, 0xff5040, 3, 0.35); this.sound.boltHit(b.pos.x, b.pos.z);
+        b.on = false; b.m.visible = false; continue;
+      }
+      b.pos.addScaledVector(b.dir, step); b.m.position.copy(b.pos); b.m.quaternion.copy(cam.quaternion);
+      b.m.rotation.z = b.t * 9;
+    }
+  }
+
   _render(p) {
     const cam = this.camera.position, glow = 1 + this.flash;
     for (const e of this.list) {
-      const m = e.m; m.position.set(e.x, e.y, e.z);
+      const m = e.m; m.position.set(e.x, e.y - (e.type === 'popup' ? (1 - e.rise) * e.T.sink : 0), e.z);
+      m.visible = (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
+      if (!m.visible) continue;
       const view = Math.atan2(cam.x - e.x, cam.z - e.z); m.rotation.y = view;
       const rows = e.sh.rows; let row, col;
       if (!e.alive) { const f = Math.min(3, Math.floor(e.deathT / 0.11)); row = e.sh.index.die[f]; col = 0; }
@@ -174,6 +276,7 @@ export class Enemies {
         let rel = view - e.yaw; rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
         col = Math.round(rel / (Math.PI / 4)) % 8;
         if (e.type === 'glitch') row = e.state === 'attack' ? e.sh.index.attack[(e.anim * 2 | 0) % 2] : e.sh.index.walk[Math.floor(e.anim) % 4];
+        else if (e.type === 'popup') row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'fire' ? e.sh.index.fire[0] : e.sh.index.idle[0];
         else row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'leap' ? e.sh.index.leap[0] : e.state === 'strike' ? e.sh.index.strike[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
       }
       setFrame(m, 8, rows, col, row);
@@ -186,16 +289,17 @@ export class Enemies {
     let best = maxT, hit = null;
     for (const e of this.list) {
       if (!e.alive) continue;
-      const t = raySphere(o, d, e.x, e.y + e.T.hitY, e.z, e.T.hitR);
+      const t = raySphere(o, d, e.x, e.y + (e.hy ?? e.T.hitY), e.z, e.T.hitR);
       if (t > 0 && t < best) { best = t; hit = e; }
     }
     return hit ? { e: hit, t: best } : null;
   }
-  center(e, out) { return out.set(e.x, e.y + e.T.hitY, e.z); }
+  center(e, out) { return out.set(e.x, e.y + (e.hy ?? e.T.hitY), e.z); }
   damage(e, amt, dir) {
     if (!e.alive) return false;
     e.hp -= amt; e.flash = 0.08; this.wake(e);
     if (e.type === 'glitch') { e.vx += dir.x * 2.5; e.vz += dir.z * 2.5; }
+    if (e.type === 'popup' && e.state === 'aim' && e.hp > 0 && Math.random() < 0.3) e.state = 'sink';   // flinches back under its hatch
     if (e.hp <= 0) { this.kill(e); return true; }
     this.sound.hit(e.x, e.z);
     return false;
@@ -207,6 +311,9 @@ export class Enemies {
     if (e.type === 'glitch') {
       this.fx.burst(c, e.y, 10, [0xdfe5ee, 0x1d2a38, 0x3fd0e4], 0.8); this.fx.sparks(c, UP, 22, 0x3fd0e4, 3.5, 0.45);
       this.sound.glitchDie(e.x, e.z);
+    } else if (e.type === 'popup') {
+      this.fx.burst(c, e.y, 16, [0xc3c7cc, 0x2f8fb0, 0xdc2b2b, 0x23272e], 1.0); this.fx.sparks(c, UP, 28, 0xffd23a, 4, 0.5);
+      this.sound.popDie(e.x, e.z);
     } else {
       this.fx.burst(c, e.y, 26, [0x23272e, 0xdfe5ee, 0x5a1218, 0xdc2b2b], 1.5); this.fx.sparks(c, UP, 50, 0xff6040, 5, 0.6);
       this.fx.ring(e.x, e.y, e.z, 2.6); this.onShake(0.3); this.sound.crawlerDie(e.x, e.z);

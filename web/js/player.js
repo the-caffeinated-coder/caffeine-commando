@@ -5,7 +5,8 @@ const EYE = 1.6, R = 0.32, HEIGHT = 1.7, SPEED = 6.4;
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), NRM = new THREE.Vector3(), FWD = new THREE.Vector3();
 export const WEAPONS = {
   single: { name: 'SINGLE SHOT', slot: 1, rate: 0.32, pellets: 1, spread: 0.01, dmg: 2, ammo: null, seq: [['fire', 0.07], ['idle', 0.0]], sound: 'pistol', kick: 0.012 },
-  press: { name: 'FRENCH PRESS', slot: 2, rate: 0.95, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 }
+  press: { name: 'FRENCH PRESS', slot: 2, rate: 0.95, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 },
+  grinder: { name: 'THE GRINDER', slot: 3, rate: 0.1, pellets: 1, spread: 0.028, dmg: 1.6, ammo: 'grounds', seq: [['fire', 0.05], ['spin', 0.05], ['idle', 0]], sound: 'grinder', kick: 0.007 }
 };
 
 export class Player {
@@ -27,8 +28,17 @@ export class Player {
     Object.assign(this, { x: start.x, z: start.z, y, vy: 0, camY: y + EYE, yaw: start.a, pitch: 0, vx: 0, vz: 0, alive: true, fireCd: 0, bob: 0, bobAmp: 0,
       hurtT: 0, punch: 0, target: null, seqI: -1, seqT: 0, frame: 'idle', switchT: 0, pending: null, pushing: false, pickupT: 0, flash: 0 });
     this.badges = new Set();
-    if (!keep) { this.hp = 100; this.owned = { single: true }; this.ammo = { beans: 0 }; this.maxAmmo = { beans: 50 }; this.weapon = 'single'; }
+    if (!keep) { this.hp = 100; this.owned = { single: true }; this.ammo = { beans: 0, grounds: 0 }; this.maxAmmo = { beans: 50, grounds: 200 }; this.weapon = 'single'; }
     this._showWeapon();
+  }
+  // what carries over to the next level: health, weapons, ammo (not badges)
+  kit() { return { hp: this.hp, owned: { ...this.owned }, ammo: { ...this.ammo }, weapon: this.weapon }; }
+  setKit(k) { this.hp = k.hp; this.owned = { ...k.owned }; this.ammo = { beans: 0, grounds: 0, ...k.ammo }; this.weapon = k.weapon; this.pending = null; this._showWeapon(); }
+  // out of ammo: the highest-slot weapon you own that can still fire (the Single Shot always can)
+  bestLoaded() {
+    let best = 'single';
+    for (const [id, W] of Object.entries(WEAPONS)) if (this.owned[id] && id !== this.weapon && (!W.ammo || this.ammo[W.ammo] > 0) && W.slot > WEAPONS[best].slot) best = id;
+    return best;
   }
   giveWeapon(id) { const fresh = !this.owned[id]; this.owned[id] = true; if (fresh) this.switchTo(id); }
   switchTo(id) { if (!this.owned[id] || id === this.weapon || this.pending) return; this.pending = id; this.switchT = 0; }
@@ -110,7 +120,7 @@ export class Player {
     const hasAmmo = !W.ammo || this.ammo[W.ammo] > 0;
     if (playing && this.alive && !this.pending && (inp.fire || (this.autoFire && this.target)) && this.fireCd <= 0) {
       if (hasAmmo) this.fire(enemies, level, W);
-      else this.cycle(-1);                                            // out of beans: back to the Single Shot
+      else this.switchTo(this.bestLoaded());                          // out of ammo: the next best weapon that can fire
     }
     // frame sequence after a shot
     if (this.seqI >= 0) {
@@ -133,7 +143,7 @@ export class Player {
     const aim = V2;
     if (this.target && this.autoFire) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
     const right = V3.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
+    const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : this.weapon === 'grinder' ? 0.03 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
     let anyHit = false, killed = false;
     for (let p = 0; p < W.pellets; p++) {
       const d = new THREE.Vector3(aim.x + (Math.random() - 0.5) * W.spread * 2, aim.y + (Math.random() - 0.5) * W.spread, aim.z + (Math.random() - 0.5) * W.spread * 2).normalize();

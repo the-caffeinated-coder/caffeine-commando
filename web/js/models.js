@@ -124,6 +124,50 @@ export function poseCrawler(r, anim, f) {
   r.legs.forEach((L, i) => legIK(r, L, feet[i]));
 }
 
+// ------------------------------------------------------------------ Pop-up: an error dialog on a telescoping mast
+// It hides under a floor hatch, rises, flashes its title bar red and fires an error bolt.
+export function popupRig(M) {
+  const root = new THREE.Group();
+  const b = new Baker();
+  b.add(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 20), 'g', xf(0, 0.025, 0));
+  b.add(new THREE.CylinderGeometry(0.06, 0.07, 0.42, 12), 'g', xf(0, 0.25, 0));
+  b.add(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 12), 'c', xf(0, 0.62, 0));
+  b.add(new THREE.CylinderGeometry(0.034, 0.034, 0.3, 12), 'c', xf(0, 0.9, 0));
+  for (const y of [0.46, 0.8]) b.add(new THREE.TorusGeometry(0.052, 0.012, 6, 16), 'o', xf(0, y, 0, 0, 1, 1, 1, Math.PI / 2));
+  const G = b.geometries();
+  mesh(G.get('g'), M.gunmetal, root); mesh(G.get('c'), M.chrome, root); mesh(G.get('o'), M.copper, root);
+  const head = new THREE.Group(); head.position.set(0, 1.0, 0); head.scale.setScalar(1.15); root.add(head);
+  const panel = new THREE.Group(); head.add(panel);
+  const hb = new Baker();
+  hb.add(new RoundedBoxGeometry(0.88, 0.62, 0.08, 2, 0.02), 'd', xf(0, 0.33, 0));
+  for (let i = 0; i < 3; i++) hb.add(new THREE.BoxGeometry(i === 2 ? 0.22 : 0.34, 0.022, 0.012), 'k', xf(0.11 - (i === 2 ? 0.06 : 0), 0.4 - i * 0.065, 0.045));
+  hb.add(new RoundedBoxGeometry(0.22, 0.085, 0.03, 2, 0.01), 'p', xf(0.2, 0.12, 0.045));
+  hb.add(new THREE.BoxGeometry(0.8, 0.5, 0.012), 'k', xf(0, 0.31, -0.045));
+  for (let i = 0; i < 5; i++) hb.add(new THREE.BoxGeometry(0.6, 0.02, 0.01), 'd', xf(0, 0.18 + i * 0.07, -0.053));
+  const HG = hb.geometries();
+  mesh(HG.get('d'), M.dialog, panel); mesh(HG.get('k'), M.graphite, panel); mesh(HG.get('p'), M.plastic, panel);
+  const title = mesh(new THREE.BoxGeometry(0.84, 0.095, 0.02), M.eTitle, panel); title.position.set(0, 0.585, 0.04);
+  const close = mesh(new THREE.BoxGeometry(0.08, 0.065, 0.026), M.eRed, panel); close.position.set(0.37, 0.585, 0.05);
+  const icon = new THREE.Group(); icon.position.set(-0.25, 0.33, 0.045); panel.add(icon);
+  mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 3), M.eAmber, icon).rotation.set(Math.PI / 2, Math.PI, 0);   // warning triangle, point up
+  mesh(new THREE.BoxGeometry(0.022, 0.08, 0.02), M.graphite, icon).position.set(0, 0.012, 0.012);
+  mesh(new THREE.BoxGeometry(0.022, 0.022, 0.02), M.graphite, icon).position.set(0, -0.055, 0.012);
+  const flash = flashStar(M); flash.position.set(-0.25, 0.33, 0.12); flash.scale.setScalar(2.2); panel.add(flash);
+  return { root, head, panel, title, icon, flash, M };
+}
+export function posePopup(r, anim, f) {
+  r.head.position.set(0, 1.0, 0); r.head.rotation.set(0, 0, 0); r.panel.position.set(0, 0, 0);
+  r.title.material = r.M.eTitle; r.icon.scale.setScalar(1); r.flash.visible = false; r.title.visible = true;
+  if (anim === 'aim') { r.title.material = r.M.eRed; r.head.rotation.x = -0.1; r.icon.scale.setScalar(1.2); }
+  else if (anim === 'fire') { r.title.material = r.M.eRed; r.flash.visible = true; r.flash.rotation.z = 0.4; r.panel.position.z = -0.04; r.head.rotation.x = -0.16; }
+  else if (anim === 'die') {
+    const k = (f + 1) / 4;
+    r.head.position.y = 1.0 - 0.55 * k * k; r.head.rotation.set(0.7 * k, 0, 0.5 * k);
+    r.title.material = f < 1 ? r.M.eRed : r.M.graphite; r.title.visible = f < 3;
+    r.icon.scale.setScalar(Math.max(0.01, 1 - k * 0.8));
+  }
+}
+
 // ------------------------------------------------------------------ first-person weapons (camera at origin looking -z)
 function flashStar(M) {
   const g = new THREE.Group();
@@ -177,6 +221,41 @@ export function poseFrenchPress(m, frame) {
   const pump = frame === 'pump1' ? 0.09 : frame === 'pump2' ? 0.045 : 0;
   m.press.position.z = -0.34 + pump; m.plunger.position.y = 0.06 + pump * 0.6;
   m.gun.position.set(0.01, frame === 'fire' ? -0.118 : -0.125 - pump * 0.12, frame === 'fire' ? -0.19 : -0.2); m.gun.rotation.x = frame === 'fire' ? 0.65 : 0.55;
+}
+// The Grinder: a burr grinder turned rotary cannon. Beans in an open hopper, six barrels, a hand crank.
+export function grinderModel(M, firstPerson = true) {
+  const root = new THREE.Group(), gun = new THREE.Group(); root.add(gun);
+  gun.position.set(0.03, -0.135, -0.24); gun.rotation.set(0.45, 0.05, 0);
+  mesh(new RoundedBoxGeometry(0.09, 0.08, 0.2, 2, 0.016), M.gunmetal, gun).position.set(0, 0, -0.05);
+  mesh(new THREE.BoxGeometry(0.006, 0.012, 0.15), M.eCopper, gun).position.set(-0.046, 0.005, -0.05);
+  const burr = mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.08, 18), M.chrome, gun); burr.rotation.x = Math.PI / 2; burr.position.set(0, 0.004, -0.19);
+  const spin = new THREE.Group(); spin.position.set(0, 0.004, -0.23); gun.add(spin);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3, br = mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.2, 10), i % 2 ? M.chrome : M.steel, spin);
+    br.rotation.x = Math.PI / 2; br.position.set(Math.cos(a) * 0.027, Math.sin(a) * 0.027, -0.1);
+  }
+  for (const z of [-0.02, -0.15]) { const ring = mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.016, 18), M.copper, spin); ring.rotation.x = Math.PI / 2; ring.position.z = z; }
+  const hub = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 10), M.graphite, spin); hub.rotation.x = Math.PI / 2; hub.position.z = -0.1;
+  // open copper hopper heaped with beans, on the left of the body
+  const hopper = new THREE.Group(); hopper.position.set(-0.042, 0.04, -0.04); hopper.scale.setScalar(0.72); gun.add(hopper);
+  mesh(new THREE.CylinderGeometry(0.034, 0.022, 0.045, 16, 1, true), M.copper, hopper);
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 16), M.bean, hopper).position.y = 0.012;
+  mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.03, 10), M.chrome, hopper).position.y = -0.035;
+  for (let i = 0; i < 9; i++) { const bn = mesh(new THREE.SphereGeometry(0.011, 8, 6), M.bean, hopper); bn.scale.set(1, 0.65, 1.35); bn.rotation.y = i; bn.position.set(Math.cos(i * 2.4) * 0.017 * (i % 3 ? 1 : 0.3), 0.02 + (i % 3) * 0.006, Math.sin(i * 2.4) * 0.017 * (i % 3 ? 1 : 0.3)); }
+  const crank = new THREE.Group(); crank.position.set(0.05, 0.015, -0.04); gun.add(crank);
+  mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 12), M.copper, crank).rotation.z = Math.PI / 2;
+  mesh(new THREE.BoxGeometry(0.008, 0.008, 0.06), M.chrome, crank).position.set(0.008, 0, 0.03);
+  mesh(new THREE.SphereGeometry(0.012, 10, 8), M.wood, crank).position.set(0.018, 0, 0.06);
+  const stock = mesh(new RoundedBoxGeometry(0.06, 0.07, 0.2, 2, 0.015), M.wood, gun); stock.position.set(0, -0.03, 0.14); stock.rotation.x = -0.15; stock.visible = !firstPerson;
+  const flash = flashStar(M); flash.position.set(0, 0.004, -0.46); flash.scale.setScalar(1.3); gun.add(flash);
+  return { root, gun, spin, crank, flash };
+}
+export function poseGrinder(m, frame) {
+  const fire = frame === 'fire';
+  m.flash.visible = fire; m.flash.rotation.z = 0.5;
+  m.spin.rotation.z = fire ? Math.PI / 6 : 0;
+  m.crank.rotation.x = fire ? -1.3 : frame === 'spin' ? -2.6 : 0;
+  m.gun.position.set(0.03, fire ? -0.13 : -0.135, fire ? -0.23 : -0.24); m.gun.rotation.x = fire ? 0.49 : 0.45;
 }
 
 // ------------------------------------------------------------------ pickups and decoration (world scale, feet at y = 0)
@@ -232,6 +311,43 @@ export function pickupModels(M) {
     mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.08, 10), M.copper, g).position.set(0, 0.72, 0.28);
     mesh(new THREE.BoxGeometry(0.72, 0.06, 0.62), M.copper, g).position.y = 1.58;
     out.m = { g, size: 1.9 };
+  }
+  {   // u: blue access badge
+    const g = new THREE.Group();
+    const card = mesh(new RoundedBoxGeometry(0.16, 0.22, 0.012, 2, 0.01), M.plastic, g); card.position.y = 0.16;
+    mesh(new THREE.BoxGeometry(0.162, 0.06, 0.014), M.eCyan, card).position.y = 0.05;
+    mesh(new THREE.BoxGeometry(0.06, 0.05, 0.014), M.graphite, card).position.set(-0.03, -0.04, 0);
+    mesh(new THREE.TorusGeometry(0.02, 0.005, 6, 12), M.chrome, g).position.y = 0.29;
+    out.u = { g, size: 0.42 };
+  }
+  {   // n: foil pouch of grounds
+    const g = new THREE.Group();
+    const bag = mesh(new RoundedBoxGeometry(0.2, 0.26, 0.08, 3, 0.03), M.foil, g); bag.position.y = 0.13;
+    mesh(new THREE.BoxGeometry(0.202, 0.1, 0.082), M.cream, bag).position.y = -0.02;
+    const bean = mesh(new THREE.SphereGeometry(0.03, 10, 8), M.bean, bag); bean.scale.set(0.75, 1, 0.35); bean.position.set(0, -0.02, 0.042);
+    mesh(new THREE.BoxGeometry(0.2, 0.025, 0.05), M.foil, g).position.y = 0.27;
+    out.n = { g, size: 0.44 };
+  }
+  {   // N: tin of grounds, lid off, heaped
+    const g = new THREE.Group();
+    mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 22), M.steel, g).position.y = 0.12;
+    mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.11, 22, 1, true), M.cupRed, g).position.y = 0.12;
+    const heap = mesh(new THREE.SphereGeometry(0.105, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.grounds, g); heap.scale.y = 0.45; heap.position.y = 0.235;
+    const lid = mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.02, 22), M.copper, g); lid.position.set(0.17, 0.04, 0.05); lid.rotation.set(0.2, 0, 1.2);
+    out.N = { g, size: 0.6 };
+  }
+  {   // Z: The Grinder lying on the floor
+    const gr = grinderModel(M, false); gr.gun.position.set(0.34, 0.12, 0); gr.gun.rotation.set(0, Math.PI / 2, 0); gr.gun.scale.setScalar(2.1);
+    out.Z = { g: gr.root, size: 1.35 };
+  }
+  {   // M: desk monitor (decoration)
+    const g = new THREE.Group();
+    mesh(new RoundedBoxGeometry(0.22, 0.02, 0.16, 2, 0.008), M.graphite, g).position.y = 0.01;
+    mesh(new THREE.BoxGeometry(0.04, 0.16, 0.03), M.graphite, g).position.set(0, 0.1, -0.03);
+    const scr = mesh(new RoundedBoxGeometry(0.56, 0.36, 0.04, 2, 0.012), M.graphite, g); scr.position.set(0, 0.34, 0);
+    mesh(new THREE.PlaneGeometry(0.5, 0.3), M.eScreen, scr).position.z = 0.021;
+    for (let i = 0; i < 4; i++) mesh(new THREE.PlaneGeometry(0.2 + (i % 2) * 0.12, 0.02), M.ePaper, scr).position.set(-0.1 + (i % 2) * 0.06, 0.09 - i * 0.05, 0.023);
+    out.M = { g, size: 0.8 };
   }
   return out;
 }

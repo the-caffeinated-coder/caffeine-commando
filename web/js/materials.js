@@ -26,6 +26,13 @@ export function makeMaterials() {
     eCopper: new THREE.MeshBasicMaterial({ color: glow(0xff9a4d, 1.4) }),
     eAmber: new THREE.MeshBasicMaterial({ color: glow(0xffb040, 1.4) }),
     eGreen: new THREE.MeshBasicMaterial({ color: glow(0x5cff7a, 1.3) }),
-    flash: new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 1.6), transparent: true, opacity: 0.95 })
+    flash: new THREE.MeshBasicMaterial({ color: glow(0xfff0c0, 1.6), transparent: true, opacity: 0.95 }),
+    // Level 2
+    dialog: new THREE.MeshStandardMaterial({ color: 0xc3c7cc, roughness: 0.55, metalness: 0.05 }),
+    eTitle: new THREE.MeshBasicMaterial({ color: glow(0x2f8fb0, 1.2) }),
+    ePaper: new THREE.MeshBasicMaterial({ color: glow(0xf2efe6, 1.0) }),
+    eScreen: new THREE.MeshBasicMaterial({ color: glow(0x2a9a48, 1.0) }),
+    grounds: new THREE.MeshStandardMaterial({ color: 0x2e1a0d, roughness: 0.95, metalness: 0 }),
+    foil: new THREE.MeshStandardMaterial({ color: 0xb9c0c8, roughness: 0.3, metalness: 0.9 })
   };
 }

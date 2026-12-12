@@ -12,8 +12,9 @@ import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import LEVEL1 from './levels/level1.js';
+import LEVEL2 from './levels/level2.js';
 
-const LEVELS = [LEVEL1];
+const LEVELS = [LEVEL1, LEVEL2];
 const DIFFS = [
   { id: 0, name: 'DECAF', note: 'Fewer bugs. A gentle start.' },
   { id: 1, name: 'REGULAR', note: 'The way it is meant to be brewed.' },
@@ -38,6 +39,7 @@ function boot() {
   player.autoFire = player.assist = coarse;
 
   let state = 'title', level = null, enemies = null, things = null, levelIndex = 0, diff = 1, levelTime = 0, deadAt = 0, paintPaused = false, attract = true;
+  let levelKit = null, pickDiff = 1;            // levelKit: what you carried into this level (health, weapons, ammo); restarts go back to it
   const cam = gfx.camera;
 
   function loadLevel(i, d, isAttract) {
@@ -66,7 +68,7 @@ function boot() {
 
   // ---- menus
   const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> AIM<br>FIRE IS AUTOMATIC &nbsp; <b>TAP AMMO</b> SWITCH WEAPON'
-    : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
+    : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 3 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
   function showTitle() {
     state = 'title'; hud.show(false); input.enabled = false; input.unlock();
     hud.overlay(`<div class="logo">CAFFEINE<b>COMMANDO</b></div><div class="sub">EPISODE 1: NIGHT SHIFT</div>
@@ -77,9 +79,21 @@ function boot() {
       <div class="row" style="margin-top:14px"><button data-a="title">BACK</button></div>`);
     const b = $('ov').querySelector(`[data-v="${store.get('cc.diff', '1')}"]`); if (b) b.focus({ preventScroll: true });
   }
-  function startLevel(i, d) {
+  // after a difficulty pick: straight into Level 1, or a floor list once you've reached Level 2
+  function showLevels(d) {
+    pickDiff = d; store.set('cc.diff', d);
+    const reached = Math.min(LEVELS.length - 1, +store.get('cc.reached', '0') || 0);
+    if (reached < 1) { startLevel(0, d); return; }
+    hud.overlay(`<div class="head">WHICH FLOOR?</div><div class="menu">${LEVELS.slice(0, reached + 1).map((L, i) => {
+      const best = +store.get('cc.best.' + L.id + '.' + d, '0');
+      return `<button data-a="level" data-v="${i}">${i + 1}. ${L.name}<small>${i ? 'Start with the Single Shot.' : 'From the top.'}${best ? ' Best ' + fmt(best) + '.' : ''}</small></button>`;
+    }).join('')}</div><div class="row" style="margin-top:14px"><button data-a="new">BACK</button></div>`);
+  }
+  function startLevel(i, d, kit = null) {
     store.set('cc.diff', d);
+    if (i > (+store.get('cc.reached', '0') || 0)) store.set('cc.reached', i);
     loadLevel(i, d, false);
+    levelKit = kit; if (kit) player.setKit(kit);
     state = 'play'; hud.hideOverlay(); hud.show(true); input.reset(); input.enabled = true;
     hud.message(LEVELS[i].name);
   }
@@ -105,8 +119,9 @@ function boot() {
       <div class="row"><button data-a="next">CONTINUE</button></div>`);
   }
   function afterTally() {
-    if (levelIndex + 1 < LEVELS.length) { startLevel(levelIndex + 1, diff); return; }
-    hud.overlay(`<div class="head">TO BE BREWED</div><div class="note">THAT'S LEVEL 1 OF EPISODE 1. THE SERVER HALL, COOLING PLANT, NETWORK CORE AND THE LEGACY VAULT ARE NEXT.</div><div class="row"><button data-a="title">TITLE</button><button data-a="restart">PLAY AGAIN</button></div>`);
+    if (levelIndex + 1 < LEVELS.length) { startLevel(levelIndex + 1, diff, player.kit()); return; }
+    const NEXT = ['LOADING DOCK', 'SERVER HALL', 'COOLING PLANT', 'NETWORK CORE', 'THE LEGACY VAULT'].slice(LEVELS.length);
+    hud.overlay(`<div class="head">TO BE BREWED</div><div class="note">THAT'S LEVEL ${LEVELS.length} OF EPISODE 1. ${NEXT.slice(0, -1).join(', ')} AND ${NEXT[NEXT.length - 1]} ARE NEXT.</div><div class="row"><button data-a="title">TITLE</button><button data-a="restart">PLAY AGAIN</button></div>`);
     state = 'end';
   }
   $('ov').addEventListener('click', e => {
@@ -114,10 +129,11 @@ function boot() {
     sound.unlock();
     const a = b.dataset.a;
     if (a === 'new') showDifficulty();
-    else if (a === 'diff') startLevel(0, +b.dataset.v);
+    else if (a === 'diff') showLevels(+b.dataset.v);
+    else if (a === 'level') startLevel(+b.dataset.v, pickDiff);
     else if (a === 'title') { loadLevel(0, 1, true); showTitle(); }
     else if (a === 'resume') resume();
-    else if (a === 'restart') startLevel(levelIndex, diff);
+    else if (a === 'restart') startLevel(levelIndex, diff, levelKit);
     else if (a === 'next') afterTally();
     if (state === 'play' && e.pointerType === 'mouse') input.lock();
   });
@@ -143,6 +159,7 @@ function boot() {
       if (state !== 'play') return false;
       if (k === 'Digit1') { player.switchTo('single'); return true; }
       if (k === 'Digit2') { player.switchTo('press'); return true; }
+      if (k === 'Digit3') { player.switchTo('grinder'); return true; }
       if (k === 'KeyQ' || k === 'NextWeapon') { player.cycle(1); return true; }
       if (k === 'PrevWeapon') { player.cycle(-1); return true; }
       if (k === 'KeyT') { player.autoFire = !player.autoFire; hud.toast(player.autoFire ? 'AUTO-FIRE ON' : 'AUTO-FIRE OFF'); return true; }

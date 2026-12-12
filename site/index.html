@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Caffeine Commando</title>
-<meta name="description" content="A free, open-source retro first-person shooter. Clear the bugs out of a data centre on the night shift. Plays in your browser, no install, no ads, no tracking.">
+<meta name="description" content="A free, open-source retro first-person shooter. Clear the bugs out of a data centre on the night shift: two levels so far, the loading dock and the server hall. Plays in your browser, no install, no ads, no tracking.">
 <meta name="theme-color" content="#07080a">
 <link rel="canonical" href="https://the-caffeinated-coder.github.io/caffeine-commando/">
 <link rel="icon" href="img/favicon.png">
@@ -104,7 +104,7 @@ nav a:not(.mark):hover{color:var(--amber)}
 .gun .txt{padding:14px 16px;font-size:15px}
 .gun .txt p{margin:6px 0 0}
 .gun.locked{opacity:.7}
-.picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
 .picks div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;text-align:center;background:var(--steel);border:2px solid #000;padding:14px 10px;font-size:14px}
 .picks img{flex:none}
 .picks b{display:block;color:var(--amber);font-weight:600}
@@ -151,7 +151,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
 <header class="band" style="padding-block:0">
   <nav class="wrap" aria-label="Sections">
     <a class="mark" href="#play">CAFFEINE COMMANDO</a>
-    <a href="#level">Level 1</a><a href="#bugs">Bugs</a><a href="#arsenal">Arsenal</a><a href="#episode">Episode 1</a><a href="#controls">Controls</a>
+    <a href="#level">Levels</a><a href="#bugs">Bugs</a><a href="#arsenal">Arsenal</a><a href="#episode">Episode 1</a><a href="#controls">Controls</a>
     <a href="https://github.com/the-caffeinated-coder/caffeine-commando">Source</a>
   </nav>
 </header>
@@ -180,15 +180,15 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
         <div>
           <div class="tag">NOW ON THE FLOOR</div>
           <h3 style="margin-top:8px">Episode 1: Night Shift</h3>
-          <div style="color:var(--dim)">Level 1 of 5: Loading Dock</div>
+          <div style="color:var(--dim)">Levels 1 and 2 of 5: Loading Dock, Server Hall</div>
         </div>
         <dl>
-          <dt>Bugs (Regular)</dt><dd>23</dd>
-          <dt>Secrets</dt><dd>1</dd>
-          <dt>Par time</dt><dd>3:00</dd>
+          <dt>Bugs (Regular)</dt><dd>23 · 40</dd>
+          <dt>Secrets</dt><dd>1 · 2</dd>
+          <dt>Par time</dt><dd>3:00 · 4:00</dd>
           <dt>Price</dt><dd>Free</dd>
         </dl>
-        <div class="keys"><b>WASD</b> move · <b>mouse</b> aim · <b>click</b> fire · <b>1 2 Q</b> weapons · <b>P</b> pause<br>On a phone: left thumb moves, right thumb aims, fire is automatic.</div>
+        <div class="keys"><b>WASD</b> move · <b>mouse</b> aim · <b>click</b> fire · <b>1 2 3 Q</b> weapons · <b>P</b> pause<br>On a phone: left thumb moves, right thumb aims, fire is automatic.</div>
       </aside>
     </div>
   </div>
@@ -199,7 +199,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
   <div class="wrap lv">
     <div>
       <h2>Level 1: Loading Dock</h2>
-      <p>The shift starts at the trucks. Work your way through the dock, the freight office and the stores, find the red access badge, and ride the lift up to the server hall. A fixed number of bugs per level, so the room stays clear once you've cleared it.</p>
+      <p>The shift starts at the trucks. Work your way through the dock, the freight office and the stores, find the red access badge, and ride the lift up to the Server Hall. A fixed number of bugs per level, so the room stays clear once you've cleared it.</p>
       <p>Pick up the French Press and something in the office will notice.</p>
       <div class="figs">
         <div class="fig"><b>15/23/27</b><span>bugs on Decaf, Regular and Espresso</span></div>
@@ -217,6 +217,28 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
   </div>
 </section>
 
+<section id="level2" class="band" style="padding-top:0">
+  <div class="wrap lv">
+    <div>
+      <h2>Level 2: Server Hall</h2>
+      <p>The lift lets you out under a raised floor of server racks, and the bugs have the run of the aisles. Push through to the UPS room, then the tape library, where the blue access badge opens the way to the network operations centre and the next lift.</p>
+      <p>The Grinder is waiting in the UPS room. So are the battery cabinets.</p>
+      <div class="figs">
+        <div class="fig"><b>26/40/55</b><span>bugs on Decaf, Regular and Espresso</span></div>
+        <div class="fig"><b>4:00</b><span>par time on the score screen</span></div>
+        <div class="fig"><b>2</b><span>secrets. One of them is above your head.</span></div>
+        <div class="fig"><b>1</b><span>blue badge door between you and the lift</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <figure><img class="px" src="img/shot-hall.png" alt="Glitches running down the server hall while The Grinder fires" loading="lazy" width="569" height="320"><figcaption>The Grinder meets the night shift.</figcaption></figure>
+      <figure><img class="px" src="img/shot-popup.png" alt="A Pop-up error dialog risen from its floor hatch, title bar red" loading="lazy" width="569" height="320"><figcaption>Red title bar: an error is on its way.</figcaption></figure>
+      <figure><img class="px" src="img/shot-ups.png" alt="A Web Crawler and Glitches coming out between UPS battery cabinets" loading="lazy" width="569" height="320"><figcaption>The UPS room, just after you take The Grinder.</figcaption></figure>
+      <figure><img class="px" src="img/shot-noc.png" alt="The network operations centre: desks, green monitors and a wall display" loading="lazy" width="569" height="320"><figcaption>The NOC. Something behind the desks.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section id="bugs" class="band alt">
   <div class="wrap">
     <h2>Bugs</h2>
@@ -230,9 +252,12 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
         <div class="spec"><img class="px" src="img/crawler.png" alt="Web Crawler sprite" width="188" height="124"></div>
         <div class="txt"><h3>Web Crawler</h3><p>Paints you with a red laser, then leaps. The landing sends out a shockwave, so keep moving when you see the dot. Up close it just strikes.</p><div class="stat"><span>24 HP</span><span>Leap attack</span><span>Area damage</span></div></div>
       </article>
+      <article class="bug">
+        <div class="spec"><img class="px" src="img/popup.png" alt="Pop-up sprite: an error dialog on a telescoping mast" width="84" height="140"></div>
+        <div class="txt"><h3>Pop-up</h3><p>An error dialog that lives under a floor hatch. It rises when it sees you, its title bar flashes red, and it fires an error bolt you can sidestep. It can only be hit while it's up. New on Level 2.</p><div class="stat"><span>5 HP</span><span>Ranged</span><span>Hides</span></div></div>
+      </article>
     </div>
     <div class="soon">
-      <div><b>POP-UP</b>Coming in Episode 1.</div>
       <div><b>MEMORY LEAK</b>Coming in Episode 1.</div>
       <div><b>RACE CONDITION</b>Coming in Episode 1.</div>
       <div><b>LEGACY MONOLITH</b>The boss of the Legacy Vault.</div>
@@ -243,11 +268,11 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
 <section id="arsenal" class="band">
   <div class="wrap">
     <h2>Arsenal</h2>
-    <p>Four weapons in Episode 1. Two are on the floor now; switch with the number keys, Q, the mouse wheel, or a tap on the ammo panel.</p>
+    <p>Four weapons in Episode 1. Three are on the floor now; switch with the number keys, Q, the mouse wheel, or a tap on the ammo panel. Health, weapons and ammo carry over from one level to the next.</p>
     <div class="guns">
       <article class="gun"><div class="slot"><i>1</i><img class="px" src="img/single-shot.png" alt="Single Shot pistol sprite" width="86" height="170"></div><div class="txt"><h3>Single Shot</h3><p>The pistol you clock in with. Never runs dry, about three shots a second.</p></div></article>
       <article class="gun"><div class="slot"><i>2</i><img class="px" src="img/french-press.png" alt="French Press shotgun sprite" width="104" height="198"></div><div class="txt"><h3>French Press</h3><p>Seven pellets, then a two-stroke pump. Runs on coffee beans. Found on Level 1.</p></div></article>
-      <article class="gun locked"><div class="slot"><i>3</i><em>BREWING</em></div><div class="txt"><h3>The Grinder</h3><p>Coming in a later level.</p></div></article>
+      <article class="gun"><div class="slot"><i>3</i><img class="px" src="img/grinder.png" alt="The Grinder rotary cannon sprite" width="170" height="196"></div><div class="txt"><h3>The Grinder</h3><p>A burr grinder with six barrels. About ten rounds a second. Runs on grounds. Found on Level 2.</p></div></article>
       <article class="gun locked"><div class="slot"><i>4</i><em>BREWING</em></div><div class="txt"><h3>Dark Roast</h3><p>Coming in a later level.</p></div></article>
     </div>
     <div class="picks">
@@ -255,7 +280,10 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
       <div><img class="px" src="img/pickup-travel-mug.png" alt="" width="36" height="86"><span><b>Travel mug</b>+25 health</span></div>
       <div><img class="px" src="img/pickup-beans.png" alt="" width="60" height="82"><span><b>Bean bag</b>+4 beans</span></div>
       <div><img class="px" src="img/pickup-bean-crate.png" alt="" width="69" height="52"><span><b>Bean crate</b>+12 beans</span></div>
+      <div><img class="px" src="img/pickup-grounds.png" alt="" width="60" height="84"><span><b>Grounds</b>+20 grounds</span></div>
+      <div><img class="px" src="img/pickup-grounds-tin.png" alt="" width="74" height="68"><span><b>Tin of grounds</b>+50 grounds</span></div>
       <div><img class="px" src="img/pickup-badge.png" alt="" width="30" height="57"><span><b>Red badge</b>Opens red doors</span></div>
+      <div><img class="px" src="img/pickup-badge-blue.png" alt="" width="40" height="76"><span><b>Blue badge</b>Opens blue doors</span></div>
     </div>
   </div>
 </section>
@@ -267,7 +295,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
       <p>Five floors from the loading dock down to the vault where the oldest code in the building lives. Each one ends at a lift and a score screen with your kills, secrets and time.</p>
       <div class="lift" aria-label="Levels">
         <div class="on"><i>1</i><span><b>Loading Dock</b>Trucks, freight office, stores</span><em>PLAYABLE</em></div>
-        <div><i>2</i><span><b>Server Hall</b></span><em>BREWING</em></div>
+        <div class="on"><i>2</i><span><b>Server Hall</b>Raised floor, UPS room, tape library, NOC</span><em>PLAYABLE</em></div>
         <div><i>3</i><span><b>Cooling Plant</b></span><em>BREWING</em></div>
         <div><i>4</i><span><b>Network Core</b></span><em>BREWING</em></div>
         <div><i>5</i><span><b>Legacy Vault</b>Boss level</span><em>BREWING</em></div>
@@ -276,11 +304,11 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
     <div>
       <h3>Difficulty</h3>
       <div class="diff">
-        <div><b>DECAF</b><strong>15</strong><span>Fewer bugs. A gentle start.</span></div>
-        <div><b>REGULAR</b><strong>23</strong><span>The way it is meant to be brewed.</span></div>
-        <div><b>ESPRESSO</b><strong>27</strong><span>More bugs. No mercy.</span></div>
+        <div><b>DECAF</b><strong>15 / 26</strong><span>Fewer bugs. A gentle start.</span></div>
+        <div><b>REGULAR</b><strong>23 / 40</strong><span>The way it is meant to be brewed.</span></div>
+        <div><b>ESPRESSO</b><strong>27 / 55</strong><span>More bugs. No mercy.</span></div>
       </div>
-      <p class="note">Numbers are bugs on Level 1. An Android app is planned, then F-Droid.</p>
+      <p class="note">Numbers are bugs on Level 1 / Level 2. Once you've reached Level 2 you can start there from the menu. An Android app is planned, then F-Droid.</p>
     </div>
   </div>
 </section>
@@ -295,7 +323,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
           <tr><td>Move</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Left thumb</td></tr>
           <tr><td>Aim</td><td>Mouse (click the game to lock)</td><td>Right thumb drag</td></tr>
           <tr><td>Fire</td><td>Click or <kbd>Space</kbd></td><td>Automatic when a bug is in your sights</td></tr>
-          <tr><td>Weapons</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>Q</kbd> or wheel</td><td>Tap the ammo panel</td></tr>
+          <tr><td>Weapons</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>Q</kbd> or wheel</td><td>Tap the ammo panel</td></tr>
           <tr><td>Pause</td><td><kbd>P</kbd> or <kbd>Esc</kbd></td><td>Pause button</td></tr>
           <tr><td>Extras</td><td><kbd>G</kbd> pixel size · <kbd>M</kbd> sound · <kbd>T</kbd> auto-fire</td><td>Buttons, top right</td></tr>
         </tbody>

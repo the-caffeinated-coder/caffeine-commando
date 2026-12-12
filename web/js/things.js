@@ -7,7 +7,11 @@ const PICKUP = {
   b: { label: 'BEANS +4', ok: p => p.ammo.beans < p.maxAmmo.beans, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 4); } },
   B: { label: 'CRATE OF BEANS +12', ok: p => p.ammo.beans < p.maxAmmo.beans, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 12); } },
   F: { label: 'YOU GOT THE FRENCH PRESS!', weapon: 'press', ok: () => true, give: p => { p.ammo.beans = Math.min(p.maxAmmo.beans, p.ammo.beans + 8); p.giveWeapon('press'); } },
-  r: { label: 'RED ACCESS BADGE', ok: () => true, give: p => { p.badges.add('red'); } }
+  r: { label: 'RED ACCESS BADGE', ok: () => true, give: p => { p.badges.add('red'); } },
+  u: { label: 'BLUE ACCESS BADGE', ok: () => true, give: p => { p.badges.add('blue'); } },
+  n: { label: 'GROUNDS +20', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 20); } },
+  N: { label: 'TIN OF GROUNDS +50', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 50); } },
+  Z: { label: 'YOU GOT THE GRINDER!', weapon: 'grinder', ok: () => true, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 40); p.giveWeapon('grinder'); } }
 };
 
 export class Things {
@@ -37,6 +41,7 @@ export class Things {
     const cam = camera.position;
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i];
+      it.m.visible = this.level.canSee(cam.x, cam.z, it.x, it.z, 1.0);       // skip sprites in other rooms
       it.m.rotation.y = Math.atan2(cam.x - it.x, cam.z - it.z);
       if (!it.deco) it.m.position.y = it.y + 0.06 + Math.sin(t * 3 + it.phase) * 0.05;
       it.m.material.color.setScalar(this.level.spriteLight(it.x, it.z) * (it.deco ? 1 : 1.25) * (1 + flash));

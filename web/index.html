@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Caffeine Commando</title>
-<meta name="claude:search" content="A retro first-person shooter in the style of 90s classics: 3D levels with pixel textures and flat sprite enemies. You clear chrome bugs and spider mechs out of a loading dock, find an access badge and a coffee-themed shotgun, and reach the exit lift. Plays with touch or keyboard and mouse.">
+<meta name="claude:search" content="A retro first-person shooter in the style of 90s classics: 3D levels with pixel textures and flat sprite enemies. Clear chrome bugs, spider mechs and pop-up error dialogs out of a loading dock and a server hall, find the access badges, a coffee-themed shotgun and a rotary bean grinder, and reach the exit lift. Plays with touch or keyboard and mouse.">
 <link rel="icon" href="data:,">
 <!-- Caffeine Commando · MIT License · (c) 2026 Charles Kase · three.js r187 (MIT) · Press Start 2P font (OFL) -->
 <style>
@@ -29,6 +29,7 @@ body{font-family:'PS2P',monospace;color:var(--ink);-webkit-font-smoothing:none}
 #h-top{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);font-size:10px;color:var(--cream)}
 #h-badges{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:6px}
 .badge{display:block;width:14px;height:20px;border:2px solid #000;background:linear-gradient(#eceff2 0 30%,#dc2b2b 30% 60%,#eceff2 60%)}
+.badge.blue{background:linear-gradient(#eceff2 0 30%,#3fd0e4 30% 60%,#eceff2 60%)}
 #h-msgs{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(42px,calc(env(safe-area-inset-top) + 30px));font-size:10px;line-height:1.8;color:var(--ink)}
 #h-msgs div{transition:opacity .5s}#h-msgs div.fade{opacity:0}
 #h-cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;box-shadow:0 0 0 1px #000,6px 0 0 #fff,-6px 0 0 #fff,0 6px 0 #fff,0 -6px 0 #fff}

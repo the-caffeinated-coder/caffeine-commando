@@ -118,8 +118,8 @@ with sync_playwright() as pw:
     page.wait_for_timeout(2200)
     check('the lift ends the level with a score screen', js(page, 'c.state') == 'tally' and 'KILLS' in page.inner_text('#ov'))
     page.screenshot(path=f'{out}/08-tally.png')
-    page.click('text=CONTINUE'); page.wait_for_timeout(200)
-    check('continue shows what is next', 'TO BE BREWED' in page.inner_text('#ov'))
+    page.click('text=CONTINUE'); page.wait_for_timeout(300)
+    check('continue goes on to Level 2, the Server Hall', js(page, 'c.state') == 'play' and js(page, 'c.level.def.id') == 'e1m2')
     # death and retry
     start(page, 1); js(page, 'c.freeze(false)'); js(page, 'c.player.hp = 1')
     js(page, "(() => { const p = c.player; const e = c.enemies.spawn('glitch', p.x, p.z - 0.6, 0); e.awake = true; })()")

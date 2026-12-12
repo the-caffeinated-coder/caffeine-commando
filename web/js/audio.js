@@ -87,3 +87,15 @@ Object.assign(Sound.prototype, {
   bite(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 2500, 1800, 1, 0.07, 0.3, o); },
   complete() { if (!this.ready) return; const o = this._out(); [523, 659, 784, 659, 784, 1047].forEach((f, i) => this._osc('square', f, f, 0.14, 0.08, o, i * 0.12)); }
 });
+
+// ---- Level 2: The Grinder and the Pop-up
+Object.assign(Sound.prototype, {
+  grinder() { if (!this.ready) return; const o = this._out(), r = 0.94 + Math.random() * 0.12; this._osc('square', 300 * r, 85, 0.07, 0.17, o); this._noise('bandpass', 1500 * r, 600, 1.3, 0.07, 0.42, o); this._noise('highpass', 5200, 4000, 0.8, 0.025, 0.12, o); },
+  popRise(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sawtooth', 140, 420, 0.26, 0.06, o); this._noise('bandpass', 700, 1600, 3, 0.24, 0.12, o); },
+  popAim(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('triangle', 988, 988, 0.13, 0.16, o); this._osc('triangle', 740, 740, 0.22, 0.16, o, 0.13); },
+  popFire(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('square', 1300, 180, 0.17, 0.12, o); this._noise('bandpass', 2400, 700, 1.5, 0.12, 0.2, o); },
+  popDie(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 3500, 1200, 0.8, 0.3, 0.45, o); [784, 622, 494, 392].forEach((f, i) => this._osc('square', f, f * 0.98, 0.09, 0.06, o, 0.04 + i * 0.08)); },
+  boltHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 1800, 400, 1.2, 0.16, 0.3, o); }
+});
+const _alert = Sound.prototype.alert;
+Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } _alert.call(this, x, z, kind); };
