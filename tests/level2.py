@@ -178,7 +178,9 @@ with sync_playwright() as pw:
     clear(page); js(page, 'c.freeze(false)'); js(page, 'c.player.hp = 100')
     js(page, 'c.tp(8.0, 30.5, a)', EAST); js(page, 'c.player.pitch = 0.0')
     js(page, "(() => { const e = c.enemies.spawn('popup', 16.5, 30.5, 0); c.enemies.total++; window.__pu = e; })()")
-    js(page, 'c.sim(3.0)')
+    for _ in range(4):                      # up to 6 s: a hit Pop-up sometimes flinches back under its hatch (30%)
+        js(page, 'c.sim(1.5)')
+        if not js(page, 'window.__pu.alive'): break
     check('phone: auto-fire takes out a Pop-up when it rises', not js(page, 'window.__pu.alive'), js(page, 'window.__pu.state'))
     js(page, 'c.tp(7.0, 33.0, -0.6)'); js(page, 'c.freeze(false)'); page.wait_for_timeout(1200)
     page.screenshot(path=f'{out}/13-phone-hall.png')

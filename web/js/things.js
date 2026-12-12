@@ -12,7 +12,10 @@ const PICKUP = {
   n: { label: 'GROUNDS +20', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 20); } },
   N: { label: 'TIN OF GROUNDS +50', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 50); } },
   Z: { label: 'YOU GOT THE GRINDER!', weapon: 'grinder', ok: () => true, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 40); p.giveWeapon('grinder'); } },
-  y: { label: 'YELLOW ACCESS BADGE', ok: () => true, give: p => { p.badges.add('yellow'); } }
+  y: { label: 'YELLOW ACCESS BADGE', ok: () => true, give: p => { p.badges.add('yellow'); } },
+  D: { label: 'YOU GOT THE DARK ROAST!', weapon: 'roast', ok: () => true, give: p => { p.ammo.pods = Math.min(p.maxAmmo.pods, p.ammo.pods + 6); p.giveWeapon('roast'); } },
+  e: { label: 'PODS +3', ok: p => p.ammo.pods < p.maxAmmo.pods, give: p => { p.ammo.pods = Math.min(p.maxAmmo.pods, p.ammo.pods + 3); } },
+  E: { label: 'SLEEVE OF PODS +10', ok: p => p.ammo.pods < p.maxAmmo.pods, give: p => { p.ammo.pods = Math.min(p.maxAmmo.pods, p.ammo.pods + 10); } }
 };
 const SOLID = { m: 0.42, d: 0.34 };             // decorations you can't walk through: radius
 

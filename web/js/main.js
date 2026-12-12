@@ -11,11 +11,13 @@ import { Fx } from './fx.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
+import { Roast } from './roast.js';
 import LEVEL1 from './levels/level1.js';
 import LEVEL2 from './levels/level2.js';
 import LEVEL3 from './levels/level3.js';
+import LEVEL4 from './levels/level4.js';
 
-const LEVELS = [LEVEL1, LEVEL2, LEVEL3];
+const LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4];
 const DIFFS = [
   { id: 0, name: 'DECAF', note: 'Fewer bugs. A gentle start.' },
   { id: 1, name: 'REGULAR', note: 'The way it is meant to be brewed.' },
@@ -38,10 +40,13 @@ function boot() {
   sound.on = store.get('cc.sound', '1') === '1';
   const player = new Player({ gfx, sheets: sheets.weapons, fx, sound });
   player.autoFire = player.assist = coarse;
+  const roast = new Roast({ scene: gfx.scene, camera: gfx.camera, fx, sound });
+  player.onLaunch = (o, d) => roast.launch(o, d);
+  roast.onBlast = at => fx.shake(Math.max(0, 0.35 - Math.hypot(at.x - player.x, at.z - player.z) * 0.03));
 
   let state = 'title', level = null, enemies = null, things = null, levelIndex = 0, diff = 1, levelTime = 0, deadAt = 0, paintPaused = false, attract = true;
   let levelKit = null, pickDiff = 1;            // levelKit: what you carried into this level (health, weapons, ammo); restarts go back to it
-  let hazT = 0.2, hazWarned = false;            // hot coolant: time to the next tick, and whether the warning has shown
+  let hazT = 0.2, warned = new Set();            // hurt zones (coolant, the firewall): time to the next tick, and which warnings have shown
   const cam = gfx.camera;
 
   function loadLevel(i, d, isAttract) {
@@ -58,6 +63,16 @@ function boot() {
     level.onDoor = g => { if (!attract) { const c = g.cells[0]; sound.doorOpen(c.x + 0.5, c.z + 0.5); } };
     enemies.onHurt = n => player.hurt(n);
     enemies.onShake = a => fx.shake(a);
+    enemies.onRaceDown = () => { if (!warned.has('twin')) { warned.add('twin'); hud.message('KILL ITS TWIN!'); } };
+    roast.reset(level, enemies);
+    level.onTeleport = ([x, z, a]) => {             // a router pad: out in a ring of sparks, in at the other end
+      if (attract) return;
+      fx.sparks({ x: player.x, y: player.y + 1, z: player.z }, { x: 0, y: 1, z: 0 }, 30, 0x3fd0e4, 3, 0.5); fx.ring(player.x, player.y, player.z, 1.4);
+      player.x = x; player.z = z; player.yaw = a; player.vx = player.vz = 0; player.y = level.groundAt(x, z, 0.32, 99); player.camY = player.y + 1.6;
+      fx.ring(x, player.y, z, 1.6); fx.sparks({ x, y: player.y + 1, z }, { x: 0, y: 1, z: 0 }, 30, 0x3fd0e4, 3, 0.5);
+      sound.route(); hud.pickupFlash(); if (!warned.has('routed')) { warned.add('routed'); hud.message('ROUTED!'); }
+    };
+    level.onCycle = cy => { if (!attract && Math.hypot(cy.x - player.x, cy.z - player.z) < 14) sound.zap(cy.x, cy.z); };
     things.onPickup = (k, label) => {
       hud.message(label); hud.pickupFlash();
       for (const tr of def.triggers || []) if (tr.pickup === k) { level.openDoors(tr.open); if (tr.message) setTimeout(() => hud.message(tr.message), 400); }
@@ -65,12 +80,12 @@ function boot() {
     player.reset(level.start, level.at(level.start.x, level.start.z).floor, false);
     player.onNoise = () => enemies.noise(player.x, player.z);
     player.onDie = die;
-    levelTime = 0; hazT = 0.2; hazWarned = false; hud.clearMessages();
+    levelTime = 0; hazT = 0.2; warned = new Set(); hud.clearMessages();
   }
 
   // ---- menus
   const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> AIM<br>FIRE IS AUTOMATIC &nbsp; <b>TAP AMMO</b> SWITCH WEAPON'
-    : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 3 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
+    : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 3 4 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
   function showTitle() {
     state = 'title'; hud.show(false); input.enabled = false; input.unlock();
     hud.overlay(`<div class="logo">CAFFEINE<b>COMMANDO</b></div><div class="sub">EPISODE 1: NIGHT SHIFT</div>
@@ -123,7 +138,8 @@ function boot() {
   function afterTally() {
     if (levelIndex + 1 < LEVELS.length) { startLevel(levelIndex + 1, diff, player.kit()); return; }
     const NEXT = ['LOADING DOCK', 'SERVER HALL', 'COOLING PLANT', 'NETWORK CORE', 'THE LEGACY VAULT'].slice(LEVELS.length);
-    hud.overlay(`<div class="head">TO BE BREWED</div><div class="note">THAT'S LEVEL ${LEVELS.length} OF EPISODE 1. ${NEXT.slice(0, -1).join(', ')} AND ${NEXT[NEXT.length - 1]} ARE NEXT.</div><div class="row"><button data-a="title">TITLE</button><button data-a="restart">PLAY AGAIN</button></div>`);
+    const next = NEXT.length === 1 ? `${NEXT[0]} IS NEXT.` : `${NEXT.slice(0, -1).join(', ')} AND ${NEXT[NEXT.length - 1]} ARE NEXT.`;
+    hud.overlay(`<div class="head">TO BE BREWED</div><div class="note">THAT'S LEVEL ${LEVELS.length} OF EPISODE 1. ${next}</div><div class="row"><button data-a="title">TITLE</button><button data-a="restart">PLAY AGAIN</button></div>`);
     state = 'end';
   }
   $('ov').addEventListener('click', e => {
@@ -162,6 +178,7 @@ function boot() {
       if (k === 'Digit1') { player.switchTo('single'); return true; }
       if (k === 'Digit2') { player.switchTo('press'); return true; }
       if (k === 'Digit3') { player.switchTo('grinder'); return true; }
+      if (k === 'Digit4') { player.switchTo('roast'); return true; }
       if (k === 'KeyQ' || k === 'NextWeapon') { player.cycle(1); return true; }
       if (k === 'PrevWeapon') { player.cycle(-1); return true; }
       if (k === 'KeyT') { player.autoFire = !player.autoFire; hud.toast(player.autoFire ? 'AUTO-FIRE ON' : 'AUTO-FIRE OFF'); return true; }
@@ -182,19 +199,26 @@ function boot() {
       levelTime += dt;
       const inp = input.read();
       player.update(dt, inp, enemies, level, things, true);
+      roast.update(dt);
       level.updateDoors(dt, player);
       level.checkTriggers(player);
       enemies.update(dt, player);
       things.update(dt, t, player, cam, player.flash * 0.4);
-      const hz = player.alive ? level.hazard(player) : 0;     // standing in hot coolant: a tick of damage every half second
-      if (hz) { hazT -= dt; if (hazT <= 0) { hazT = 0.5; player.hurt(hz); sound.sizzle(); if (!hazWarned) { hazWarned = true; hud.message('HOT COOLANT!'); } } }
-      else hazT = 0.2;
+      const hz = player.alive ? level.hazard(player) : 0;     // standing in hot coolant or a live firewall: a tick of damage every half second
+      if (hz) {
+        hazT -= dt;
+        if (hazT <= 0) {
+          const msg = level.at(player.x, player.z).zone.hurtMsg || 'HOT COOLANT!';
+          hazT = 0.5; player.hurt(hz); msg === 'HOT COOLANT!' ? sound.sizzle() : sound.zap(player.x, player.z);
+          if (!warned.has(msg)) { warned.add(msg); hud.message(msg); }
+        }
+      } else hazT = 0.2;
     } else if (state === 'title' || state === 'end') {
       const a = t * 0.08;                                    // slow pan across the dock for the title screen
       cam.position.set(22 + Math.sin(a) * 9, 3.2 + Math.sin(a * 0.7) * 0.4, 21.5); cam.rotation.set(-0.05, 0.25 + Math.sin(a) * 0.5, 0); cam.updateMatrixWorld();
       enemies._render(cam.position); things.update(dt, t, dead, cam, 0);
     } else if (state === 'dead') {
-      enemies.update(dt, player); things.update(dt, t, dead, cam, 0);
+      enemies.update(dt, player); roast.update(dt); things.update(dt, t, dead, cam, 0);
       player.camY += (player.y + 0.35 - player.camY) * Math.min(1, dt * 3);
       cam.position.y = player.camY; cam.rotation.z += (0.5 - cam.rotation.z) * Math.min(1, dt * 3); cam.updateMatrixWorld();
     }
@@ -223,7 +247,7 @@ function boot() {
 
   if (DEBUG) window.__cc = {
     get state() { return state; }, get level() { return level; }, get enemies() { return enemies; }, get things() { return things; }, get time() { return levelTime; },
-    player, gfx, hud, input, startLevel, pause, resume,
+    player, gfx, hud, input, roast, startLevel, pause, resume,
     sim: sec => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) logic(1 / 60, performance.now() / 1000 + i / 60); },
     freeze: v => { enemies.frozen = v; }, info: () => ({ ...gfx.renderer.info.render }),
     tp: (x, z, yaw = player.yaw) => { player.x = x; player.z = z; player.yaw = yaw; player.y = level.groundAt(x, z, 0.32, 99); player.camY = player.y + 1.6; player.vx = player.vz = 0; }

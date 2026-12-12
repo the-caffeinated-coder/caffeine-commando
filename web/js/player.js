@@ -6,14 +6,17 @@ const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3
 export const WEAPONS = {
   single: { name: 'SINGLE SHOT', slot: 1, rate: 0.32, pellets: 1, spread: 0.01, dmg: 2, ammo: null, seq: [['fire', 0.07], ['idle', 0.0]], sound: 'pistol', kick: 0.012 },
   press: { name: 'FRENCH PRESS', slot: 2, rate: 0.95, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 },
-  grinder: { name: 'THE GRINDER', slot: 3, rate: 0.1, pellets: 1, spread: 0.028, dmg: 1.6, ammo: 'grounds', seq: [['fire', 0.05], ['spin', 0.05], ['idle', 0]], sound: 'grinder', kick: 0.007 }
+  grinder: { name: 'THE GRINDER', slot: 3, rate: 0.1, pellets: 1, spread: 0.028, dmg: 1.6, ammo: 'grounds', seq: [['fire', 0.05], ['spin', 0.05], ['idle', 0]], sound: 'grinder', kick: 0.007 },
+  // Dark Roast: launches a scalding coffee pod that bursts on whatever it hits (roast.js does the flight and the blast).
+  // Never picked for you when another weapon runs dry.
+  roast: { name: 'DARK ROAST', slot: 4, rate: 0.9, pellets: 0, spread: 0, dmg: 0, ammo: 'pods', projectile: true, noAuto: true, seq: [['fire', 0.09], ['idle', 0.22], ['load', 0.26], ['idle', 0]], sound: 'roast', kick: 0.05 }
 };
 
 export class Player {
   constructor({ gfx, sheets, fx, sound }) {
     Object.assign(this, { gfx, sheets, fx, sound });
     this.autoFire = false; this.assist = false;
-    this.onDie = () => {}; this.onNoise = () => {}; this.onMessage = () => {};
+    this.onDie = () => {}; this.onNoise = () => {}; this.onMessage = () => {}; this.onLaunch = () => {};
     this.vm = {};                                                     // first-person sprite per weapon
     for (const [id, sh] of Object.entries(sheets)) {
       const h = 1.0, w = h * sh.w / sh.h;
@@ -28,16 +31,16 @@ export class Player {
     Object.assign(this, { x: start.x, z: start.z, y, vy: 0, camY: y + EYE, yaw: start.a, pitch: 0, vx: 0, vz: 0, alive: true, fireCd: 0, bob: 0, bobAmp: 0,
       hurtT: 0, punch: 0, target: null, seqI: -1, seqT: 0, frame: 'idle', switchT: 0, pending: null, pushing: false, pickupT: 0, flash: 0 });
     this.badges = new Set();
-    if (!keep) { this.hp = 100; this.owned = { single: true }; this.ammo = { beans: 0, grounds: 0 }; this.maxAmmo = { beans: 50, grounds: 200 }; this.weapon = 'single'; }
+    if (!keep) { this.hp = 100; this.owned = { single: true }; this.ammo = { beans: 0, grounds: 0, pods: 0 }; this.maxAmmo = { beans: 50, grounds: 200, pods: 30 }; this.weapon = 'single'; }
     this._showWeapon();
   }
   // what carries over to the next level: health, weapons, ammo (not badges)
   kit() { return { hp: this.hp, owned: { ...this.owned }, ammo: { ...this.ammo }, weapon: this.weapon }; }
-  setKit(k) { this.hp = k.hp; this.owned = { ...k.owned }; this.ammo = { beans: 0, grounds: 0, ...k.ammo }; this.weapon = k.weapon; this.pending = null; this._showWeapon(); }
+  setKit(k) { this.hp = k.hp; this.owned = { ...k.owned }; this.ammo = { beans: 0, grounds: 0, pods: 0, ...k.ammo }; this.weapon = k.weapon; this.pending = null; this._showWeapon(); }
   // out of ammo: the highest-slot weapon you own that can still fire (the Single Shot always can)
   bestLoaded() {
     let best = 'single';
-    for (const [id, W] of Object.entries(WEAPONS)) if (this.owned[id] && id !== this.weapon && (!W.ammo || this.ammo[W.ammo] > 0) && W.slot > WEAPONS[best].slot) best = id;
+    for (const [id, W] of Object.entries(WEAPONS)) if (this.owned[id] && id !== this.weapon && !W.noAuto && (!W.ammo || this.ammo[W.ammo] > 0) && W.slot > WEAPONS[best].slot) best = id;
     return best;
   }
   giveWeapon(id) { const fresh = !this.owned[id]; this.owned[id] = true; if (fresh) this.switchTo(id); }
@@ -63,7 +66,7 @@ export class Player {
     const fy = Math.atan2(-FWD.x, -FWD.z);
     let best = null, bestA = cone;
     for (const e of enemies.list) {
-      if (!e.alive) continue;
+      if (!e.alive || e.down) continue;
       enemies.center(e, V1);
       const dx = V1.x - cam.position.x, dy = V1.y - cam.position.y, dz = V1.z - cam.position.z, dist = Math.hypot(dx, dy, dz);
       if (dist > 40) continue;
@@ -128,7 +131,7 @@ export class Player {
       if (this.seqT <= 0) {
         this.seqI++;
         if (this.seqI >= W.seq.length) this.seqI = -1;
-        else { const [f, d] = W.seq[this.seqI]; this._frame(f); this.seqT = d; if (f === 'pump1') this.sound.pump(); }
+        else { const [f, d] = W.seq[this.seqI]; this._frame(f); this.seqT = d; if (f === 'pump1') this.sound.pump(); if (f === 'load') this.sound.roastLoad(); }
       }
     }
     this.flash = Math.max(0, this.flash - dt * 6);
@@ -144,6 +147,11 @@ export class Player {
     if (this.target && this.autoFire) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
     const right = V3.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : this.weapon === 'grinder' ? 0.03 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
+    if (W.projectile) {                          // the pod flies from your eye along your aim (it's drawn once it clears the barrel)
+      this.onLaunch(o.clone(), aim.clone());
+      this.sound[W.sound](); this.onNoise(); this.punch += W.kick; this.flash = 1; this.fx.shake(0.1);
+      return { anyHit: false, killed: false };
+    }
     let anyHit = false, killed = false;
     for (let p = 0; p < W.pellets; p++) {
       const d = new THREE.Vector3(aim.x + (Math.random() - 0.5) * W.spread * 2, aim.y + (Math.random() - 0.5) * W.spread, aim.z + (Math.random() - 0.5) * W.spread * 2).normalize();

@@ -7,14 +7,14 @@ import { TEX_SCALE, BOTTOM_ANCHORED } from './textures.js';
 export const STEP = 0.45;                 // highest ledge you can walk up
 const WALL = 0, FLOOR = 1, DOOR = 2;
 const WALLCELL = { k: WALL, tex: 'wallSteel', floor: 0, ceil: 0 };
-// doors: D opens on approach; R / U / Y need the red / blue / yellow badge; S is a secret you push; A / a open from a trigger.
+// doors: D opens on approach; R / U / Y need the red / blue / yellow badge; S is a secret you push; A / a / b open from a trigger.
 // A level can retexture any type with def.doorTex (e.g. an ambush door that matches its wall).
 // A level's own walls and zones win over these letters (Level 2 uses Y as a wall).
-const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', Y: 'doorYellow', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice' };
+const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', Y: 'doorYellow', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice', b: 'wallOffice' };
 const BADGE = { R: 'red', U: 'blue', Y: 'yellow' };
 // thing letters -> [enemy type, lowest difficulty it appears on]  (0 decaf, 1 regular, 2 espresso)
 const SPAWN = { g: ['glitch', 0], G: ['glitch', 1], q: ['glitch', 2], w: ['crawler', 0], W: ['crawler', 1], X: ['crawler', 2], o: ['popup', 0], O: ['popup', 1], Q: ['popup', 2],
-  l: ['leak', 0], L: ['leak', 1], J: ['leak', 2] };
+  l: ['leak', 0], L: ['leak', 1], J: ['leak', 2], c: ['race', 0], C: ['race', 1], K: ['race', 2] };   // each race letter is a pair of twins
 // liquids that flow: texture -> metres of scroll per second along x (both Level 3 channels run east-west)
 const FLOW = { coolant: 0.3, water: 0.08 };
 const AMB_TINT = [0.82, 0.9, 1.0];
@@ -44,8 +44,14 @@ export class Level {
     this._things();
     this._secrets();
     this.flow = new Int16Array(W * H); this.flowSrc = -1; this.q = new Int32Array(W * H);
-    this.onMessage = () => {}; this.onSecret = () => {}; this.onExit = () => {}; this.onDoor = () => {};
-    this.exited = false;
+    this.onMessage = () => {}; this.onSecret = () => {}; this.onExit = () => {}; this.onDoor = () => {}; this.onTeleport = () => {}; this.onCycle = () => {};
+    this.exited = false; this.time = 0; this.teleLock = false;
+    // zones that cycle on and off (the firewall): their cells' centre, and whether they're live now
+    this.cycles = [];
+    for (const [ch, zn] of Object.entries(def.zones)) if (zn.cycle) {
+      const cs = this.cells.filter(c => c.ch === ch && c.k === FLOOR);
+      this.cycles.push({ zn, on: false, x: cs.reduce((a, c) => a + c.x + 0.5, 0) / cs.length, z: cs.reduce((a, c) => a + c.z + 0.5, 0) / cs.length, mat: this.matByKey[zn.ftex] });
+    }
   }
   dispose() { this.scene.remove(this.group); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
 
@@ -144,7 +150,7 @@ export class Level {
 
   // ---------------------------------------------------------------- geometry
   _build() {
-    const B = {}, lit = [0, 0, 0];
+    const B = {}, lit = [0, 0, 0]; this.matByKey = {};
     const bucket = k => B[k] || (B[k] = { pos: [], uv: [], col: [], idx: [] });
     const quad = (key, v, uvs, inward, fixed) => {      // v: 4 verts [x,y,z], CCW seen from the front; fixed: a set light level
       const b = bucket(key), base = b.pos.length / 3;
@@ -195,7 +201,7 @@ export class Level {
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.idx);
       const m = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true, fog: key !== 'skyNight' });
-      this.materials.push(m); this.group.add(new THREE.Mesh(g, m));
+      this.materials.push(m); this.matByKey[key] = m; this.group.add(new THREE.Mesh(g, m));
       if (FLOW[key]) (this.flows || (this.flows = [])).push([this.tex[key], FLOW[key] / (TEX_SCALE[key] || [2])[0]]);
     }
     this._buildDoors();
@@ -237,13 +243,24 @@ export class Level {
       this.group.add(new THREE.Mesh(mergeGeometries(list, false), mat));
     }
   }
-  setFlash(k) { for (const m of this.materials) m.color.setScalar(1 + k); }
-  // flowing liquids scroll their texture (the textures are shared, so only liquids may do this)
-  animate(dt) { if (this.flows) for (const [t, v] of this.flows) t.offset.x = (t.offset.x - v * dt) % 1; }
-  // damage per tick for standing in a hurt zone (hot coolant), by difficulty; 0 if none
+  setFlash(k) { for (const m of this.materials) m.color.setScalar((m.userData.base ?? 1) * (1 + k)); }
+  // flowing liquids scroll their texture (the textures are shared, so only liquids may do this);
+  // cycling zones (the firewall) go live for cycle[0] s, then rest for cycle[1] s, blinking just before they go live
+  animate(dt) {
+    this.time += dt;
+    if (this.flows) for (const [t, v] of this.flows) t.offset.x = (t.offset.x - v * dt) % 1;
+    for (const cy of this.cycles) {
+      const [on, off] = cy.zn.cycle, ph = this.time % (on + off), live = ph < on;
+      if (live && !cy.on) this.onCycle(cy);
+      cy.on = live;
+      if (cy.mat) cy.mat.userData.base = live ? 1 : ph > on + off - 0.4 ? (Math.floor(ph * 14) & 1 ? 0.75 : 0.3) : 0.22;
+    }
+  }
+  live(zn) { if (!zn.cycle) return true; const [on, off] = zn.cycle; return this.time % (on + off) < on; }
+  // damage per tick for standing in a hurt zone (hot coolant, a live firewall), by difficulty; 0 if none
   hazard(e) {
     const c = this.at(e.x, e.z);
-    return c.k === FLOOR && c.zone.hurt && e.y < c.floor + 0.05 ? c.zone.hurt[this.diff] : 0;
+    return c.k === FLOOR && c.zone.hurt && e.y < c.floor + 0.05 && this.live(c.zone) ? c.zone.hurt[this.diff] : 0;
   }
 
   // ---------------------------------------------------------------- things
@@ -269,6 +286,9 @@ export class Level {
     const c = this.at(player.x, player.z);
     if (c.secretArea && !c.secretArea.found) { c.secretArea.found = true; this.onSecret(); }
     if (c.zone && c.zone.exit && !this.exited) { this.exited = true; this.onExit(); }
+    // router pads: step on one and you're sent to its destination [x, z, facing] (never another pad)
+    if (c.zone && c.zone.tele) { if (!this.teleLock) { this.teleLock = true; this.onTeleport(c.zone.tele, c); } }
+    else this.teleLock = false;
   }
 
   // ---------------------------------------------------------------- collision

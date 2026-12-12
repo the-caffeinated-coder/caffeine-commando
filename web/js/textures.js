@@ -421,6 +421,111 @@ const PAINT = {
     rect(g, 0, 0, 64, 64, P.k1);
     rect(g, 0, 0, 64, 18, P.b5); rect(g, 0, 0, 64, 2, P.b7); rect(g, 0, 17, 64, 1, P.b2); noise(g, 0, 2, 64, 15, [P.b4, P.b6], 0.25);
     for (const x of [4, 56]) { rect(g, x, 18, 4, 46, P.k6); rect(g, x, 18, 1, 46, P.k9); }
+  },
+
+  // ---- Level 4: Network Core
+  wallCage(g) {                               // a carrier cage: chain-link over racks in the dark (one repeat = 2 m x 3.6 m)
+    rect(g, 0, 0, 64, 64, P.k0);
+    for (const x of [4, 36]) {                  // the carrier's racks behind the mesh
+      rect(g, x, 14, 22, 46, P.k2); bevel(g, x, 14, 22, 46, P.k4, P.k0);
+      for (let y = 17; y < 58; y += 4) { rect(g, x + 2, y, 18, 3, P.k1); for (let i = 0; i < 3; i++) if (rnd() < 0.7) rect(g, x + 3 + i * 2, y + 1, 1, 1, pick([P.g4, P.g4, P.c3, P.y4])); }
+    }
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) if (((i + j) % 6 === 0 || (i - j + 64) % 6 === 0) && j > 2) { g.fillStyle = (i + j) % 12 === 0 ? P.k9 : P.k7; g.fillRect(i, j, 1, 1); }
+    for (const x of [0, 31, 32, 63]) rect(g, x, 0, 1, 64, P.k8);
+    rect(g, 0, 0, 64, 3, P.k6); rect(g, 0, 0, 64, 1, P.k9); rect(g, 0, 61, 64, 3, P.k5);
+    rect(g, 22, 30, 20, 9, P.y3); rect(g, 22, 30, 20, 1, P.y4); text(g, 'CAGE', 24, 32, P.k1); rect(g, 40, 33, 1, 2, P.k1);
+  },
+  wallCore(g) {                               // the core: a column of fibre, light running up it, steel bands
+    rect(g, 0, 0, 64, 64, P.c1);
+    for (let x = 0; x < 64; x += 2) { const c = pick([P.c1, P.c2, P.c2, P.s2, P.c1]); rect(g, x, 0, 1, 64, c); rect(g, x + 1, 0, 1, 64, P.k1); }
+    for (let i = 0; i < 26; i++) { const x = (rnd() * 32 | 0) * 2, y = rnd() * 56 | 0, h = 3 + (rnd() * 6 | 0); rect(g, x, y, 1, h, P.c3); rect(g, x, y + 1, 1, Math.max(1, h - 3), P.w1); }
+    for (const y of [0, 32]) { rect(g, 0, y, 64, 5, P.k8); rect(g, 0, y, 64, 1, P.k11); rect(g, 0, y + 4, 64, 1, P.k4); for (let x = 3; x < 64; x += 10) rect(g, x, y + 2, 1, 1, P.k3); }
+  },
+  floorCore(g) {                              // polished dark tile with cyan traces
+    for (let y = 0; y < 64; y += 32) for (let x = 0; x < 64; x += 32) { rect(g, x, y, 32, 32, P.k2); noise(g, x, y, 32, 32, [P.k1, P.k3], 0.25); bevel(g, x, y, 32, 32, P.k4, P.k0); }
+    g.fillStyle = P.c2;
+    for (const [x0, y0, dx, dy, n] of [[4, 8, 1, 0, 18], [21, 8, 1, 1, 10], [31, 18, 1, 0, 26], [10, 40, 0, 1, 18], [10, 40, 1, 0, 30], [40, 40, 1, -1, 12], [50, 50, 0, 1, 10], [44, 4, 0, 1, 14]])
+      for (let i = 0; i < n; i++) g.fillRect(x0 + dx * i, y0 + dy * i, 1, 1);
+    for (const [x, y] of [[4, 8], [31, 18], [56, 18], [10, 57], [39, 40], [44, 4], [50, 59]]) { rect(g, x - 1, y - 1, 3, 3, P.c1); rect(g, x, y, 1, 1, P.c3); }
+  },
+  daisEdge(g) {                               // a step edge with a cyan light strip (0.4 m)
+    rect(g, 0, 0, 64, 64, P.k2); noise(g, 0, 0, 64, 64, [P.k1, P.k3], 0.3);
+    rect(g, 0, 0, 64, 8, P.k6); rect(g, 0, 0, 64, 2, P.k9); rect(g, 0, 22, 64, 8, P.c2); rect(g, 0, 24, 64, 4, P.c3); rect(g, 0, 60, 64, 4, P.k0);
+  },
+  wallPatch(g) {                              // patch panels on the wall, cords looping down (one repeat = 2 m x 3.6 m)
+    rect(g, 0, 0, 64, 64, P.k3); noise(g, 0, 0, 64, 64, [P.k2, P.k4], 0.3);
+    for (const x of [2, 34]) {
+      rect(g, x, 4, 28, 40, P.k1); bevel(g, x, 4, 28, 40, P.k5, P.k0);
+      for (let y = 6; y < 42; y += 4) { rect(g, x + 2, y, 24, 3, P.k5); for (let i = 0; i < 12; i++) rect(g, x + 2 + i * 2, y + 1, 1, 1, P.k0); }
+      for (let i = 0; i < 7; i++) {             // patch cords in loops
+        const c = pick([P.c3, P.y3, P.c2, P.g4, P.r4, P.w0]), cx = x + 3 + (rnd() * 22 | 0), y0 = 7 + (rnd() * 8 | 0) * 4, drop = 6 + (rnd() * 12 | 0);
+        g.fillStyle = c; for (let t = 0; t <= drop; t++) g.fillRect(cx + Math.round(Math.sin(t / drop * Math.PI) * 3), y0 + t, 1, 1);
+      }
+    }
+    rect(g, 0, 48, 64, 16, P.k4); bevel(g, 0, 48, 64, 16, P.k6, P.k2); text(g, 'PATCH', 22, 53, P.y3); rect(g, 0, 61, 64, 3, P.k1);
+  },
+  patchFront(g) {                             // a 2.2 m patch frame: panels, cords and a cable manager
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (const x of [0, 32]) {
+      rect(g, x + 1, 0, 30, 64, P.k3); bevel(g, x + 1, 0, 30, 64, P.k6, P.k0);
+      for (let y = 4; y < 58; y += 5) { rect(g, x + 3, y, 26, 3, P.k5); for (let i = 0; i < 12; i++) rect(g, x + 4 + i * 2, y + 1, 1, 1, rnd() < 0.6 ? pick([P.c3, P.y3, P.c2, P.w0]) : P.k0); }
+      rect(g, x + 13, 2, 6, 58, P.k2); for (let y = 4; y < 58; y += 3) rect(g, x + 13, y, 6, 1, P.k5);
+    }
+    rect(g, 0, 60, 64, 4, P.k0);
+  },
+  patchTop(g) {                               // the top of a patch frame: cable bundles in a tray
+    rect(g, 0, 0, 64, 64, P.k2);
+    for (const [y, h, c] of [[6, 8, P.c2], [16, 6, P.y2], [24, 10, P.k4], [36, 6, P.c3], [44, 8, P.y3], [54, 6, P.k5]]) { rect(g, 0, y, 64, h, c); rect(g, 0, y, 64, 1, P.k1); noise(g, 0, y + 1, 64, h - 1, [P.k1], 0.15); }
+    for (const x of [0, 32]) rect(g, x, 0, 2, 64, P.k6);
+  },
+  firewall(g) {                               // an energised floor grid: it cycles on and off
+    rect(g, 0, 0, 64, 64, P.r1); noise(g, 0, 0, 64, 64, [P.r2, P.k1], 0.3);
+    for (let y = 0; y < 64; y += 8) { rect(g, 0, y, 64, 2, P.r4); rect(g, 0, y, 64, 1, P.r5); }
+    for (let x = 0; x < 64; x += 8) { rect(g, x, 0, 2, 64, P.r3); rect(g, x, 0, 1, 64, P.r5); }
+    for (let i = 0; i < 18; i++) { const x = (rnd() * 8 | 0) * 8, y = (rnd() * 8 | 0) * 8; rect(g, x, y, 2, 2, P.y4); }
+    hazard(g, 0, 0, 64, 3); hazard(g, 0, 61, 64, 3);
+  },
+  routerPad(g) {                              // a router pad: step on it and you're routed somewhere else (one repeat = 1 m)
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
+      const d = Math.max(Math.abs(i - 31.5), Math.abs(j - 31.5));
+      if (d > 27 && d < 31) { g.fillStyle = P.c2; g.fillRect(i, j, 1, 1); }
+      else if (d > 19 && d < 22) { g.fillStyle = P.c3; g.fillRect(i, j, 1, 1); }
+      else if (d < 9) { g.fillStyle = d < 5 ? P.w1 : P.c3; g.fillRect(i, j, 1, 1); }
+    }
+    for (const [x, y, dx, dy] of [[32, 12, 0, 1], [32, 52, 0, -1], [12, 32, 1, 0], [52, 32, -1, 0]]) for (let i = 0; i < 5; i++) for (let k = -i; k <= i; k++) rect(g, x + dx * i + dy * k, y + dy * i + dx * k, 1, 1, P.c3);
+  },
+  wallFiber(g) {                              // the cable vault: yellow fibre ducts and splice cases on black (one repeat = 2 m x 3.8 m)
+    rect(g, 0, 0, 64, 64, P.k1); noise(g, 0, 0, 64, 64, [P.k0, P.k2], 0.4);
+    for (const y of [10, 28]) { rect(g, 0, y, 64, 4, P.y2); rect(g, 0, y, 64, 1, P.y3); rect(g, 0, y + 3, 64, 1, P.y1); for (let x = 4; x < 64; x += 16) rect(g, x, y + 1, 5, 2, P.y1); }
+    for (const x of [10, 44]) { rect(g, x, 14, 1, 14, P.y1); rect(g, x, 32, 1, 14, P.y1); }
+    for (const x of [16, 48]) { rect(g, x, 38, 12, 10, P.k5); bevel(g, x, 38, 12, 10, P.k8, P.k2); rect(g, x + 2, 40, 3, 1, P.g4); }
+    rect(g, 0, 56, 64, 8, P.k3); rect(g, 0, 56, 64, 1, P.k6);
+  },
+  tray(g) {                                   // a cable tray, 1 m: ladder sides, cables sagging through (one repeat = 2 m x 1 m)
+    rect(g, 0, 0, 64, 64, P.k1);
+    rect(g, 0, 8, 64, 6, P.k7); rect(g, 0, 8, 64, 1, P.k10); rect(g, 0, 50, 64, 6, P.k6);
+    for (let x = 4; x < 64; x += 10) rect(g, x, 14, 2, 36, P.k5);
+    for (const [y, c] of [[18, P.y3], [23, P.k4], [28, P.c2], [34, P.y2], [40, P.k5]]) { g.fillStyle = c; for (let x = 0; x < 64; x++) g.fillRect(x, y + Math.round(Math.sin(x / 64 * Math.PI * 2) * 2), 1, 3); }
+    rect(g, 0, 56, 64, 8, P.k3);
+  },
+  trayTop(g) {
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (let y = 2; y < 64; y += 10) rect(g, 0, y, 64, 2, P.k6);
+    for (const [x, w, c] of [[6, 6, P.y3], [14, 8, P.k4], [24, 5, P.c2], [31, 7, P.y3], [40, 6, P.k5], [48, 8, P.y2]]) { rect(g, x, 0, w, 64, c); rect(g, x, 0, 1, 64, P.k1); }
+    for (const x of [0, 62]) rect(g, x, 0, 2, 64, P.k8);
+  },
+  switchFront(g) {                            // a stack of 48-port switches, LEDs, blue patch cords (one repeat = 2 m x 2.4 m)
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (const x of [0, 32]) {
+      rect(g, x + 1, 0, 30, 64, P.k3); bevel(g, x + 1, 0, 30, 64, P.k6, P.k0);
+      for (let y = 3; y < 56; y += 4) {
+        rect(g, x + 3, y, 26, 3, P.k5); bevel(g, x + 3, y, 26, 3, P.k7, P.k2);
+        for (let i = 0; i < 12; i++) rect(g, x + 4 + i * 2, y + 1, 1, 1, rnd() < 0.55 ? pick([P.g4, P.g4, P.g5, P.y4]) : P.k0);
+      }
+      for (let i = 0; i < 6; i++) { const cx = x + 4 + (rnd() * 24 | 0), y0 = 5 + (rnd() * 12 | 0) * 4; g.fillStyle = P.c2; for (let t = 0; t < 10; t++) g.fillRect(cx + (t > 5 ? 1 : 0), y0 + t, 1, 1); }
+    }
+    rect(g, 0, 58, 64, 6, P.k0); for (let x = 2; x < 64; x += 4) rect(g, x, 60, 2, 2, P.k3);
   }
 };
 
@@ -443,7 +548,9 @@ export function makeTextures() {
 export const TEX_SCALE = { crate: [1, 1], crateTop: [1, 1], dockEdge: [2, 1.2], stepEdge: [2, 0.3], door: [2, 0], doorRed: [2, 0], truck: [4, 3.2], truckTop: [4, 4], floorDock: [4, 4],
   rackFront: [2, 1.6], serverBox: [1, 0.4], boxTop: [1, 1], battery: [1, 1.8], cabTop: [1, 1], desk: [2, 0.9], deskTop: [2, 2], doorBlue: [2, 0], wallScreen: [2, 3.4], ceilGrid: [4, 4],
   wallLocker: [2, 3.2], doorYellow: [2, 0], truss: [2, 2.8], ceilTruss: [4, 4], chiller: [2, 2.6], pipeRack: [2, 1.1], pump: [1, 1.2], pumpTop: [2, 2],
-  skyNight: [8, 8], tank: [2, 2.4], bench: [2, 0.45], floorYard: [3, 3] };
+  skyNight: [8, 8], tank: [2, 2.4], bench: [2, 0.45], floorYard: [3, 3],
+  wallCage: [2, 3.6], daisEdge: [2, 0.4], wallPatch: [2, 3.6], patchFront: [2, 2.2], routerPad: [1, 1], wallFiber: [2, 3.8], tray: [2, 1], switchFront: [2, 2.4], wallCore: [2, 4] };
 export const BOTTOM_ANCHORED = new Set(['crate', 'dockEdge', 'stepEdge', 'truck', 'door', 'doorRed', 'wallExit', 'wallOffice', 'wallSteel', 'wallRack',
   'wallPanel', 'rackFront', 'serverBox', 'battery', 'desk', 'doorBlue', 'wallScreen', 'wallTape',
-  'wallPlant', 'wallFacade', 'wallLocker', 'wallPipes', 'wallTile', 'doorYellow', 'truss', 'chiller', 'pipeRack', 'pump', 'tank', 'bench']);
+  'wallPlant', 'wallFacade', 'wallLocker', 'wallPipes', 'wallTile', 'doorYellow', 'truss', 'chiller', 'pipeRack', 'pump', 'tank', 'bench',
+  'wallCage', 'daisEdge', 'wallPatch', 'patchFront', 'wallFiber', 'tray', 'switchFront']);

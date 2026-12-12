@@ -110,5 +110,21 @@ Object.assign(Sound.prototype, {
   },
   sizzle() { if (!this.ready) return; const o = this._out(); this._noise('highpass', 5200, 3000, 0.7, 0.28, 0.28, o); this._noise('bandpass', 2200, 1100, 2, 0.22, 0.18, o); }
 });
+// ---- Level 4: the Race Condition, Dark Roast, router pads and the firewall
+Object.assign(Sound.prototype, {
+  raceAlert(x, z) { if (!this.ready) return; const o = this._out(x, z); [1568, 1175, 1568, 1175].forEach((f, i) => this._osc('square', f, f, 0.05, 0.05, o, i * 0.06)); this._osc('sawtooth', 300, 1200, 0.25, 0.05, o, 0.24); },
+  raceAim(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('square', 2093, 2093, 0.04, 0.06, o); this._osc('square', 2093, 2093, 0.04, 0.06, o, 0.1); },
+  raceFire(x, z, twin) { if (!this.ready) return; const o = this._out(x, z), f = twin ? 880 : 1320; this._osc('square', f * 1.6, f * 0.5, 0.1, 0.1, o); this._noise('highpass', 3000, 2000, 1, 0.06, 0.15, o); },
+  raceDash(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 900, 3200, 2, 0.22, 0.18, o); },
+  raceDown(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('square', 1400, 200, 0.3, 0.12, o); this._noise('highpass', 4000, 1500, 0.8, 0.25, 0.3, o); [660, 660, 660].forEach((f, i) => this._osc('square', f, f, 0.04, 0.05, o, 0.35 + i * 0.12)); },
+  raceReboot(x, z) { if (!this.ready) return; const o = this._out(x, z); [392, 523, 659, 1047].forEach((f, i) => this._osc('square', f, f, 0.06, 0.07, o, i * 0.05)); this._noise('bandpass', 600, 2400, 2, 0.25, 0.15, o); },
+  raceDie(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 3000, 400, 1.1, 0.3, 0.5, o); this._osc('square', 1800, 90, 0.25, 0.1, o); this._osc('triangle', 2600, 2400, 0.3, 0.05, o, 0.05); },
+  packetHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 3500, 2500, 1, 0.08, 0.22, o); this._osc('square', 900, 300, 0.05, 0.05, o); },
+  roast() { if (!this.ready) return; const o = this._out(); this._osc('sine', 120, 40, 0.3, 0.6, o); this._noise('lowpass', 1800, 200, 0.8, 0.3, 0.6, o); this._noise('highpass', 4500, 2500, 0.7, 0.45, 0.18, o, 0.05); },
+  roastLoad() { if (!this.ready) return; const o = this._out(); this._osc('square', 500, 380, 0.04, 0.08, o); this._noise('bandpass', 2000, 1200, 3, 0.06, 0.25, o, 0.02); },
+  roastBoom(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 90, 24, 0.7, 0.8, o); this._noise('lowpass', 2400, 90, 0.7, 0.7, 0.9, o); this._noise('highpass', 5000, 3000, 0.7, 0.5, 0.2, o, 0.08); },
+  route() { if (!this.ready) return; const o = this._out(); this._osc('sawtooth', 220, 1760, 0.3, 0.08, o); [1047, 1319, 1568].forEach((f, i) => this._osc('triangle', f, f, 0.08, 0.1, o, 0.2 + i * 0.06)); this._noise('bandpass', 1500, 5000, 2, 0.3, 0.12, o); },
+  zap(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sawtooth', 60, 60, 0.35, 0.12, o); this._osc('square', 120, 118, 0.35, 0.05, o); this._noise('bandpass', 3000, 2000, 2, 0.3, 0.2, o); }
+});
 const _alert = Sound.prototype.alert;
-Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } if (kind === 'leak') { this.leakAlert(x, z); return; } _alert.call(this, x, z, kind); };
+Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } if (kind === 'leak') { this.leakAlert(x, z); return; } if (kind === 'race') { this.raceAlert(x, z); return; } _alert.call(this, x, z, kind); };

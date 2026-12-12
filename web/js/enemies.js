@@ -9,11 +9,16 @@ const TYPES = {
   crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 },
   popup:   { hp: 5,  r: 0.35, height: 1.8, speed: 0,   eye: 1.4, hitY: 1.38, hitR: 0.5, sink: 1.85 },
   // Memory Leak: these are its sizes when it is new (k = 0); LEAK below says what it grows to (k = 1)
-  leak:    { hp: 8,  r: 0.26, height: 0.5, speed: 2.4, eye: 0.35, hitY: 0.24, hitR: 0.34 }
+  leak:    { hp: 8,  r: 0.26, height: 0.5, speed: 2.4, eye: 0.35, hitY: 0.24, hitR: 0.34 },
+  // Race Condition: always a pair of twins. Kill one and the other has a short window to die too,
+  // or the first reboots at full health. They hover (the sprite carries the height) and fire packets.
+  race:    { hp: 9,  r: 0.3,  height: 1.5, speed: 4.4, eye: 1.0, hitY: 0.95, hitR: 0.4 }
 };
 const LEAK = { hp: 40, r: 0.62, height: 1.1, speed: 1.4, eye: 0.85, hitY: 0.62, hitR: 0.8, s0: 0.55, s1: 1.4, grow: [55, 42, 32] };
 const BOLT = { speed: 9.5, dmg: 9, life: 5 };
 const GLOB = { speed: 8, g: 14, life: 4 };
+const RACE = { window: [4, 3, 2.2], radius: [7, 6.5, 6], spread: 0.12, dash: 9.5 };
+const PACKET = { speed: 15, dmg: 4, life: 3 };
 // tiny pixel textures for the Pop-up's floor hatch and its error bolt
 function pixTex(w, h, paint) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g);
@@ -32,6 +37,12 @@ function boltTex() {
   return pixTex(12, 12, g => {
     box(g, 0, 0, 12, 12, P.r3); box(g, 0, 0, 12, 1, P.r5); box(g, 0, 0, 1, 12, P.r5); box(g, 0, 11, 12, 1, P.r1); box(g, 11, 0, 1, 12, P.r1);
     for (let i = 0; i < 6; i++) { box(g, 3 + i, 3 + i, 1, 1, P.w1); box(g, 8 - i, 3 + i, 1, 1, P.w1); }
+  });
+}
+function packetTex(c0, c1) {                 // a Race Condition's packet: a little framed block of bits
+  return pixTex(10, 10, g => {
+    box(g, 0, 0, 10, 10, c0); box(g, 1, 1, 8, 8, P.k1);
+    for (let j = 2; j < 8; j += 2) for (let i = 2; i < 8; i++) if ((i * 7 + j * 3) % 5 < 3) box(g, i, j, 1, 1, c1);
   });
 }
 function globTex() {                           // a Memory Leak's glob: a green blob with a highlight
@@ -58,17 +69,20 @@ export class Enemies {
     const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
     this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
     this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.globMat = null; this.hatches = null; this.hatchTex = null;
+    this.packetMats = {}; this.pairs = []; this.tetherGeo = new THREE.BoxGeometry(0.025, 0.025, 1).translate(0, 0, 0.5);
+    this.onRaceDown = () => {};
   }
   dispose() {
     for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); if (e.hatch) this.scene.remove(e.hatch); }
     for (const b of this.bolts) this.scene.remove(b.m);
+    for (const pr of this.pairs) this.scene.remove(pr.tether);
     if (this.hatches) this.scene.remove(this.hatches);
-    this.list = []; this.bolts = [];
+    this.list = []; this.bolts = []; this.pairs = [];
   }
 
   spawnAll(spawns) {
     const hatches = [];                            // the level's Pop-up hatches never move: one merged mesh
-    for (const s of spawns) this.spawn(s.type, s.x, s.z, s.a, hatches);
+    for (const s of spawns) s.type === 'race' ? this.spawnPair(s.x, s.z, s.a) : this.spawn(s.type, s.x, s.z, s.a, hatches);
     if (hatches.length) {
       const geo = mergeGeometries(hatches, false);
       this.hatches = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this._hatchMap(), vertexColors: true })); this.scene.add(this.hatches);
@@ -76,14 +90,27 @@ export class Enemies {
     this.total = this.list.length;
   }
   _hatchMap() { return this.hatchTex || (this.hatchTex = hatchTex()); }
-  spawn(type, x, z, a = 0, hatches = null) {
-    const T = TYPES[type], sh = this.sheets[type];
+  // a Race Condition: two twins side by side (cyan and amber), joined by a flickering tether
+  spawnPair(x, z, a = 0) {
+    const L = this.level, ox = Math.cos(a) * 0.7, oz = -Math.sin(a) * 0.7;
+    const ok = (px, pz) => L.at(px, pz).k !== 0;
+    const [ax, az, bx, bz] = ok(x - ox, z - oz) && ok(x + ox, z + oz) ? [x - ox, z - oz, x + ox, z + oz] : [x - 0.2, z, x + 0.2, z];
+    const pr = { dir: Math.random() < 0.5 ? -1 : 1, flipT: 2 + Math.random() * 3, tether: new THREE.Mesh(this.tetherGeo, new THREE.MeshBasicMaterial({ color: 0xdff8ff, transparent: true, opacity: 0.5, depthWrite: false, fog: false })) };
+    pr.tether.visible = false; this.scene.add(pr.tether);
+    const A = this.spawn('race', ax, az, a, null, 'raceA'), B = this.spawn('race', bx, bz, a, null, 'raceB');
+    A.twin = 0; B.twin = 1; A.mate = B; B.mate = A; A.pair = B.pair = pr; pr.a = A; pr.b = B;
+    this.pairs.push(pr);
+    return pr;
+  }
+  spawn(type, x, z, a = 0, hatches = null, sheet = null) {
+    const T = TYPES[type], sh = this.sheets[sheet || type];
     const m = spriteMesh(sh.tex, sh.size, sh.anchor); this.scene.add(m);
     const y = this.level.at(x, z).floor;
     const e = { type, T, sh, m, x, z, y, vx: 0, vz: 0, vy: 0, yaw: Math.PI - a, hp: T.hp, alive: true, awake: false, state: 'idle', st: 0,
       anim: Math.random() * 4, flash: 0, atkCd: 0.6, leapCd: 1 + Math.random() * 1.5, look: Math.random() * 0.3, deathT: 0, stuck: 0, seed: Math.random() * 10 };
     if (type === 'crawler') { e.laser = new THREE.Mesh(this.laserGeo, this.laserMat.clone()); e.laser.visible = false; this.scene.add(e.laser); }
     if (type === 'leak') { e.T = { ...T }; e.k = 0; e.maxHp = T.hp; e.spitCd = 1.5 + Math.random() * 2; this._grow(e, 0); }
+    if (type === 'race') { e.down = false; e.downT = 0; e.fireCd = 0.8 + Math.random() * 1.2; e.dashCd = 1 + Math.random() * 2; e.dashT = 0; e.dx = 0; e.dz = 0; }
     if (type === 'popup') {                        // hides under a floor hatch until it pops up
       e.rise = 0; e.state = 'down'; e.cd = 0.3 + Math.random() * 0.8; e.hy = T.hitY - T.sink; m.visible = false;
       const hg = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), l = this.level.spriteLight(x, z) * 1.1;
@@ -95,7 +122,11 @@ export class Enemies {
     return e;
   }
   get alive() { return this.list.filter(e => e.alive); }
-  wake(e) { if (e.awake || !e.alive) return; e.awake = true; if (e.type !== 'popup') e.state = 'chase'; this.sound.alert(e.x, e.z, e.type); }
+  wake(e) {
+    if (e.awake || !e.alive) return; e.awake = true; if (e.type !== 'popup') e.state = e.type === 'race' ? 'fly' : 'chase';
+    if (e.type === 'race') { if (e.twin === 0) this.sound.alert(e.x, e.z, 'race'); this.wake(e.mate); return; }
+    this.sound.alert(e.x, e.z, e.type);
+  }
   // a Memory Leak at growth k (0..1): bigger, slower, tougher; growing heals it by the same amount its maximum rises
   _grow(e, k) {
     const T = TYPES.leak, L = LEAK; e.k = Math.min(1, k);
@@ -122,7 +153,8 @@ export class Enemies {
         e.anim += dt * 0.5;
         continue;
       }
-      if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else if (e.type === 'leak') this._leak(e, dt, p); else this._popup(e, dt, p);
+      if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else if (e.type === 'leak') this._leak(e, dt, p);
+      else if (e.type === 'race') this._race(e, dt, p); else this._popup(e, dt, p);
     }
     if (!this.frozen) this._bolts(dt, p);
     this._render(p);
@@ -140,7 +172,7 @@ export class Enemies {
   }
   _separate(e, s, k = 1.6) {
     for (const o of this.list) {
-      if (o === e || !o.alive) continue;
+      if (o === e || !o.alive || o.down) continue;
       const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz), min = e.T.r + o.T.r + 0.1;
       if (d > 1e-4 && d < min) { const f = (min - d) / min * k; s.x += ox / d * f; s.z += oz / d * f; }
     }
@@ -276,12 +308,77 @@ export class Enemies {
     e.yaw = angLerp(e.yaw, d < 4 || e.state !== 'chase' ? Math.atan2(dx, dz) : Math.atan2(e.vx, e.vz), Math.min(1, dt * 6));
     e.anim += dt * (1.6 + Math.hypot(e.vx, e.vz) * 1.4);
   }
+  // Race Condition: the twins circle you together at range, dash sideways, and take turns firing packets.
+  // A downed twin lies sparking on the floor until its window runs out, then reboots at full health.
+  _race(e, dt, p) {
+    const L = this.level, T = e.T, m = e.mate, pr = e.pair;
+    const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+    if (e.down) {
+      const f = Math.max(0, 1 - dt * 6); e.vx *= f; e.vz *= f; this._move(e, dt);
+      e.downT -= dt; e.anim += dt * 3;
+      if (e.downT <= 0) this._reboot(e);
+      return;
+    }
+    e.st -= dt; e.fireCd -= dt; e.dashCd -= dt;
+    if (e.twin === 0 || !m.alive || m.down) { pr.flipT -= dt; if (pr.flipT <= 0) { pr.dir = -pr.dir; pr.flipT = 2.5 + Math.random() * 3; } }
+    const see = L.sight(e.x, e.y + T.eye, e.z, p.x, p.y + 1.4, p.z);
+    if (e.state === 'aim') {
+      const f = Math.max(0, 1 - dt * 8); e.vx *= f; e.vz *= f;
+      if (e.st <= 0) { if (see) this._firePacket(e, p); e.state = 'fly'; e.fireCd = 1.7 + Math.random() * 1.2; if (m.alive && !m.down) m.fireCd = Math.max(m.fireCd, 0.55); }
+    } else if (e.dashT > 0) {
+      e.dashT -= dt; e.vx = e.dx * RACE.dash; e.vz = e.dz * RACE.dash;
+    } else {
+      // where to be: on a ring around you, a little ahead of where the pair is now, each twin to its own side
+      const R = RACE.radius[L.diff], two = m.alive && !m.down;
+      const mx = two ? (e.x + m.x) / 2 : e.x, mz = two ? (e.z + m.z) / 2 : e.z;
+      const ang = Math.atan2(mx - p.x, mz - p.z) + pr.dir * 0.7 + (e.twin ? RACE.spread : -RACE.spread);
+      const gx = p.x + Math.sin(ang) * R, gz = p.z + Math.cos(ang) * R;
+      if (!see || d > R + 5) this._chase(e, dt, p, T.speed, 6);
+      else if (L.at(gx, gz).k !== 0 && L.walkLine(e.x, e.z, gx, gz, T.r)) {
+        const s = { x: gx - e.x, z: gz - e.z }, l = Math.hypot(s.x, s.z) || 1, sp = T.speed * Math.min(1, l / 1.5);
+        s.x /= l; s.z /= l; this._separate(e, s, 0.8);
+        const k = Math.min(1, dt * 6); e.vx += (s.x * sp - e.vx) * k; e.vz += (s.z * sp - e.vz) * k;
+      } else {                                   // the ring is blocked here: go round the other way, and hold your range
+        if (e.twin === 0 && pr.flipT > 1.2) pr.flipT = 0.4;
+        if (d < R * 0.6) { const k = Math.min(1, dt * 5); e.vx += (-dx / d * T.speed - e.vx) * k; e.vz += (-dz / d * T.speed - e.vz) * k; }
+        else this._chase(e, dt, p, T.speed * 0.7, 5);
+      }
+      if (see && d < 24 && e.fireCd <= 0) { e.state = 'aim'; e.st = 0.35; this.sound.raceAim(e.x, e.z); }
+      else if (see && e.dashCd <= 0 && d < 16) {    // a sideways dash: the race is on
+        const sd = Math.random() < 0.5 ? -1 : 1; e.dx = -dz / (d || 1) * sd; e.dz = dx / (d || 1) * sd;
+        if (L.walkLine(e.x, e.z, e.x + e.dx * 2.6, e.z + e.dz * 2.6, T.r)) { e.dashT = 0.28; this.sound.raceDash(e.x, e.z); }
+        e.dashCd = 1.8 + Math.random() * 2.4;
+      }
+    }
+    this._move(e, dt);
+    e.yaw = angLerp(e.yaw, Math.atan2(dx, dz), Math.min(1, dt * 8));
+    e.anim += dt * (3 + Math.hypot(e.vx, e.vz) * 0.6);
+  }
+  _down(e) {
+    e.down = true; e.downT = RACE.window[this.level.diff]; e.state = 'down'; e.flash = 0; e.dashT = 0; e.vx *= 0.3; e.vz *= 0.3;
+    this.fx.sparks(this.center(e, V1), UP, 18, e.twin ? 0xffb040 : 0x3fd0e4, 3, 0.4); this.sound.raceDown(e.x, e.z);
+    e.hy = 0.3;                                    // it lies on the floor now
+    this.onRaceDown(e);
+  }
+  _reboot(e) {
+    e.down = false; e.hp = e.T.hp; e.state = 'fly'; e.flash = 0.25; e.fireCd = 0.6; e.hy = undefined;
+    this.fx.sparks(V1.set(e.x, e.y + 0.4, e.z), UP, 26, e.twin ? 0xffb040 : 0x3fd0e4, 4, 0.5); this.fx.ring(e.x, e.y, e.z, 1.6);
+    this.sound.raceReboot(e.x, e.z);
+  }
+  _firePacket(e, p) {
+    const kind = e.twin ? 'packetB' : 'packetA', b = this._shot(kind), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    b.pos.set(e.x + fx * 0.35, e.y + 0.95, e.z + fz * 0.35);
+    b.vel.set(p.x + p.vx * 0.15 - b.pos.x, p.y + 1.25 - b.pos.y, p.z + p.vz * 0.15 - b.pos.z).normalize().multiplyScalar(PACKET.speed);
+    b.g = 0; b.dmg = PACKET.dmg; b.life = PACKET.life; b.color = e.twin ? 0xffb040 : 0x3fd0e4; b.m.scale.setScalar(0.8); b.m.position.copy(b.pos);
+    this.sound.raceFire(e.x, e.z, e.twin);
+  }
   // projectiles: a pool of camera-facing quads. Error bolts fly straight; globs arc under gravity.
   _shot(kind) {
     if (kind === 'bolt' && !this.boltMat) this.boltMat = new THREE.MeshBasicMaterial({ map: boltTex(), fog: false });
     if (kind === 'glob' && !this.globMat) this.globMat = new THREE.MeshBasicMaterial({ map: globTex(), fog: false, alphaTest: 0.5 });
+    if (kind.startsWith('packet') && !this.packetMats[kind]) this.packetMats[kind] = new THREE.MeshBasicMaterial({ map: kind === 'packetA' ? packetTex(P.c3, P.w1) : packetTex(P.y4, P.w0), fog: false });
     let b = this.bolts.find(q => !q.on && q.kind === kind);
-    if (!b) { b = { kind, m: new THREE.Mesh(this.boltGeo, kind === 'bolt' ? this.boltMat : this.globMat), pos: new THREE.Vector3(), vel: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
+    if (!b) { b = { kind, m: new THREE.Mesh(this.boltGeo, kind === 'bolt' ? this.boltMat : kind === 'glob' ? this.globMat : this.packetMats[kind]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
     b.on = true; b.t = 0; b.m.visible = true; b.m.scale.setScalar(1);
     return b;
   }
@@ -320,17 +417,18 @@ export class Enemies {
       }
       if (wt < step || b.t > b.life) {
         b.pos.addScaledVector(V2, wt); this.fx.sparks(b.pos, NRM, b.kind === 'glob' ? 16 : 12, b.color, 3, 0.35);
-        b.kind === 'glob' ? this.sound.globHit(b.pos.x, b.pos.z) : this.sound.boltHit(b.pos.x, b.pos.z);
+        b.kind === 'glob' ? this.sound.globHit(b.pos.x, b.pos.z) : b.kind === 'bolt' ? this.sound.boltHit(b.pos.x, b.pos.z) : this.sound.packetHit(b.pos.x, b.pos.z);
         b.on = false; b.m.visible = false; continue;
       }
       b.pos.addScaledVector(V2, step); b.vel.y -= b.g * dt;
       b.m.position.copy(b.pos); b.m.quaternion.copy(cam.quaternion);
-      b.m.rotation.z = b.kind === 'bolt' ? b.t * 9 : Math.sin(b.t * 14) * 0.3;
+      b.m.rotation.z = b.kind === 'bolt' ? b.t * 9 : b.kind === 'glob' ? Math.sin(b.t * 14) * 0.3 : Math.round(b.t * 12) * Math.PI / 4;
     }
   }
 
   _render(p) {
-    const cam = this.camera.position, glow = 1 + this.flash;
+    const cam = this.camera.position, glow = 1 + this.flash, now = performance.now() / 1000;
+    for (const pr of this.pairs) this._tether(pr, cam, now);
     for (const e of this.list) {
       const m = e.m; m.position.set(e.x, e.y - (e.type === 'popup' ? (1 - e.rise) * e.T.sink : 0), e.z);
       m.visible = (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
@@ -344,6 +442,7 @@ export class Enemies {
         if (e.type === 'glitch') row = e.state === 'attack' ? e.sh.index.attack[(e.anim * 2 | 0) % 2] : e.sh.index.walk[Math.floor(e.anim) % 4];
         else if (e.type === 'popup') row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'fire' ? e.sh.index.fire[0] : e.sh.index.idle[0];
         else if (e.type === 'leak') row = e.state === 'attack' ? e.sh.index.attack[e.st > 0.22 ? 0 : 1] : e.state === 'spit' ? e.sh.index.spit[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
+        else if (e.type === 'race') row = e.down ? e.sh.index.down[Math.floor(now * (e.downT < 1 ? 12 : 5)) & 1] : e.state === 'aim' ? e.sh.index.aim[0] : e.sh.index.fly[Math.floor(e.anim) % 2];
         else row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'leap' ? e.sh.index.leap[0] : e.state === 'strike' ? e.sh.index.strike[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
       }
       setFrame(m, 8, rows, col, row);
@@ -352,10 +451,21 @@ export class Enemies {
     }
   }
 
+  // the line between a pair of twins: faint while both are up; red and blinking (faster as time runs out) while one is down
+  _tether(pr, cam, now) {
+    const A = pr.a, B = pr.b, t = pr.tether;
+    t.visible = A.alive && B.alive && Math.hypot(A.x - B.x, A.z - B.z) < 12 && (this.level.canSee(cam.x, cam.z, A.x, A.z, 1) || this.level.canSee(cam.x, cam.z, B.x, B.z, 1));
+    if (!t.visible) return;
+    const down = A.down ? A : B.down ? B : null, ya = A.y + (A.down ? 0.25 : 0.95), yb = B.y + (B.down ? 0.25 : 0.95);
+    t.position.set(A.x, ya, A.z); t.lookAt(B.x, yb, B.z); t.scale.z = Math.hypot(B.x - A.x, yb - ya, B.z - A.z);
+    if (down) { t.material.color.setHex(0xff3a2a); t.material.opacity = Math.floor(now * (down.downT < 1 ? 16 : 7)) & 1 ? 0.85 : 0.2; }
+    else { t.material.color.setHex(0xdff8ff); t.material.opacity = 0.25 + Math.random() * 0.3; }
+  }
+
   hitTest(o, d, maxT) {
     let best = maxT, hit = null;
     for (const e of this.list) {
-      if (!e.alive) continue;
+      if (!e.alive || e.down) continue;
       const t = raySphere(o, d, e.x, e.y + (e.hy ?? e.T.hitY), e.z, e.T.hitR);
       if (t > 0 && t < best) { best = t; hit = e; }
     }
@@ -363,8 +473,12 @@ export class Enemies {
   }
   center(e, out) { return out.set(e.x, e.y + (e.hy ?? e.T.hitY), e.z); }
   damage(e, amt, dir) {
-    if (!e.alive) return false;
+    if (!e.alive || e.down) return false;
     e.hp -= amt; e.flash = 0.08; this.wake(e);
+    if (e.type === 'race' && e.hp <= 0) {           // both twins down inside the window: they're gone for good
+      if (e.mate.alive && e.mate.down) { this.kill(e.mate); this.kill(e); return true; }
+      if (e.mate.alive) { this._down(e); return false; }
+    }
     if (e.type === 'glitch') { e.vx += dir.x * 2.5; e.vz += dir.z * 2.5; }
     if (e.type === 'popup' && e.state === 'aim' && e.hp > 0 && Math.random() < 0.3) e.state = 'sink';   // flinches back under its hatch
     if (e.hp <= 0) { this.kill(e); return true; }
@@ -381,6 +495,10 @@ export class Enemies {
     } else if (e.type === 'popup') {
       this.fx.burst(c, e.y, 16, [0xc3c7cc, 0x2f8fb0, 0xdc2b2b, 0x23272e], 1.0); this.fx.sparks(c, UP, 28, 0xffd23a, 4, 0.5);
       this.sound.popDie(e.x, e.z);
+    } else if (e.type === 'race') {
+      e.down = false;
+      this.fx.burst(c, e.y, 14, [0xdfe5ee, 0x23272e, e.twin ? 0xffb040 : 0x3fd0e4, 0x8a939f], 0.9); this.fx.sparks(c, UP, 30, e.twin ? 0xffb040 : 0x3fd0e4, 4, 0.5);
+      this.sound.raceDie(e.x, e.z);
     } else if (e.type === 'leak') {
       const n = Math.round(lerp(10, 26, e.k));
       this.fx.burst(c, e.y, n, [0x4ccc68, 0x1d8434, 0xa6ffb5, 0x124a20, 0x1d4a2a], lerp(0.7, 1.4, e.k)); this.fx.sparks(c, UP, n * 2, 0x4ccc68, 4, 0.5);

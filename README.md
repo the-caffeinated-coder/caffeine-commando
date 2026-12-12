@@ -2,7 +2,7 @@
 
 A retro first-person shooter for phones and browsers: real 3D levels with pixel textures and flat sprite enemies, in the spirit of the 90s classics. You're a coffee-fuelled commando clearing bugs out of a data centre on the night shift.
 
-**Status: Episode 1, Levels 1 to 3 (Loading Dock, Server Hall, Cooling Plant) playable.** Five levels are planned; levels 4–5 and the boss come next.
+**Status: Episode 1, Levels 1 to 4 (Loading Dock, Server Hall, Cooling Plant, Network Core) playable.** Five levels are planned; Level 5, the Legacy Vault and its boss, comes next.
 
 **Play it in your browser:** https://the-caffeinated-coder.github.io/caffeine-commando/ (the landing page in `site/`, with the game from `web/` under `/play/`, published by `.github/workflows/pages.yml`).
 
@@ -25,10 +25,10 @@ Needs WebGL 2. LibreWolf and hardened Firefox switch it off: set `webgl.disabled
 | Move | Left thumb (floating stick) | W A S D |
 | Aim | Right thumb drag | Mouse (click to lock) |
 | Fire | Automatic when a bug is in your sights (aim up/down is automatic) | Click or Space |
-| Weapons | Tap the ammo panel | 1, 2, 3, Q or mouse wheel |
+| Weapons | Tap the ammo panel | 1, 2, 3, 4, Q or mouse wheel |
 | Other | Buttons: pixel size, sound, pause | P pause · G pixel size · M sound · T auto-fire |
 
-Doors open as you walk up to them. Coloured doors need the matching access badge. Some walls look a little different: push them. Glowing green coolant hurts to stand in.
+Doors open as you walk up to them. Coloured doors need the matching access badge. Some walls look a little different: push them. Glowing green coolant hurts to stand in, and so does a live firewall. Glowing router pads send you somewhere else.
 
 ## Level 1: Loading Dock
 
@@ -44,14 +44,19 @@ Health, weapons and ammo carry over from level to level; restarting a level puts
 
 A chiller hall 7 m tall with steel stairs up to a catwalk (you can walk the chiller tops), a pump room with a channel of hot coolant that hurts to stand in, a yard of cooling towers under the night sky, water treatment, and a control room with windows over the hall. 46 bugs on Regular (32 on Decaf, 63 on Espresso), including the new **Memory Leak**: a heap of ooze with RAM sticks in it that lobs globs and swallows you up close. Once it's awake it grows, bigger, tougher and harder-hitting, and growing heals it. The level also has a yellow access badge, a one-way drop back into the hall, two ambushes, three secrets and a 5:00 par.
 
+## Level 4: Network Core
+
+A star network: the core atrium, a 9 m hall around a glowing column of fibre, is the hub, with a wing off each side. West is a patch room and a cable vault behind a **firewall** that goes live and rests in turns; east, behind the blue door, is a switch hall and an ops room; north, behind the red door, the uplink hall and the exit. **Router pads** send you across the map (one is a shortcut back to the atrium, one is secret). 53 bugs on Regular (36 on Decaf, 73 on Espresso), including the new **Race Condition**: a pair of hovering stopwatch twins, cyan and amber, joined by a flickering tether. They circle you together and take turns firing packets. Kill one and it drops, blinking red: kill its twin before the window runs out (4 / 3 / 2.2 s on Decaf / Regular / Espresso) or the first one reboots at full health. The level also brings **Dark Roast** (slot 4): it launches a scalding coffee pod that bursts on whatever it hits and scalds every bug near the blast (never you), so one well-placed pod can take out both twins. Pods come in threes and in sleeves of ten. Blue and red badges, three ambushes, three secrets and a 5:30 par.
+
 ## How it's built
 
 - [three.js](https://threejs.org) r187, vendored unmodified in `web/vendor/three/` (MIT). The only library.
-- **Levels** are text grids (`web/js/levels/`), one character per metre: walls, floor zones with their own floor and ceiling heights, doors, plus lists of things and lights. `web/js/level.js` turns them into geometry with baked per-vertex light, and handles collision, ray casts, doors, triggers and pathfinding. `tools/level1_map.py`, `tools/level2_map.py` and `tools/level3_map.py` lay out the grids. Zones can also hurt (hot coolant), glow, scroll (flowing liquids) or open onto the sky.
+- **Levels** are text grids (`web/js/levels/`), one character per metre: walls, floor zones with their own floor and ceiling heights, doors, plus lists of things and lights. `web/js/level.js` turns them into geometry with baked per-vertex light, and handles collision, ray casts, doors, triggers and pathfinding. `tools/level1_map.py` to `tools/level4_map.py` lay out the grids. Zones can also hurt (hot coolant), cycle on and off (the firewall), glow, scroll (flowing liquids), open onto the sky, or send you somewhere else (router pads).
 - **Sprites** are photographed at startup from 3D models built in code (`web/js/models.js`): eight angles per frame, shrunk, snapped to one fixed palette and outlined (`web/js/sprites.js`). Weapons get first-person frames the same way.
 - **Textures** are painted in code at 64×64 with the same palette (`web/js/textures.js`). No image, model or audio files anywhere.
 - **Rendering** happens at a low internal resolution (240, 320 or 480 lines) with an ordered-dither colour pass, scaled up with hard pixel edges. Light fittings and the Pop-ups' floor hatches are merged into a few meshes, and sprites in other rooms are skipped, so a busy room is about 60–100 draw calls.
-- `tests/level1.py` (36 checks), `tests/level2.py` (40 checks) and `tests/level3.py` (47 checks) play the levels in headless Chrome through the `#debug` hook and save screenshots. Levels 2 and 3 include a reachability walk of the grid: every pickup, bug and secret can be reached, and the exit can't be without the level's badge. They need Python Playwright: `python3 tests/level3.py out/`.
+- **Dark Roast's pods** (`web/js/roast.js`) are the only projectile the player fires: they fly straight, and the blast checks line of sight to each bug in reach.
+- `tests/level1.py` (36 checks), `tests/level2.py` (40), `tests/level3.py` (47) and `tests/level4.py` (55) play the levels in headless Chrome through the `#debug` hook and save screenshots. Levels 2 to 4 include a reachability walk of the grid (through router pads too): every pickup, bug and secret can be reached, and the exit can't be without the level's badges. They need Python Playwright: `python3 tests/level4.py out/`.
 
 ## Licences
 

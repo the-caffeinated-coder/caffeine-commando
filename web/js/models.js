@@ -208,6 +208,45 @@ export function poseLeak(r, anim, f) {
   });
 }
 
+// ------------------------------------------------------------------ Race Condition: a hovering stopwatch drone, one of a pair
+// The twins are the same model with a different glow: cyan for one, amber for the other.
+export function raceRig(M, glow) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const b = new Baker();
+  b.add(new THREE.TorusGeometry(0.25, 0.05, 12, 36), 'c', xf(0, 0, 0.02));                                   // the bezel
+  b.add(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 32), 'g', xf(0, 0, -0.05, 0, 1, 1, 1, Math.PI / 2));   // the case
+  b.add(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 12), 'c', xf(0, 0.31, -0.02));                       // crown
+  b.add(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 18), 'c', xf(0, 0.37, -0.02));
+  for (const sd of [-1, 1]) b.add(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 10), 'c', xf(sd * 0.2, 0.22, -0.02, 0, 1, 1, 1, 0, -sd * 0.75));
+  b.add(new THREE.ConeGeometry(0.1, 0.15, 18), 'g', xf(0, -0.3, -0.05, 0, 1, 1, 1, Math.PI));             // thruster
+  for (const sd of [-1, 1]) b.add(new RoundedBoxGeometry(0.17, 0.035, 0.1, 2, 0.012), 'g', xf(sd * 0.33, -0.06, -0.05, 0, 1, 1, 1, 0, sd * 0.45));
+  const G = b.geometries();
+  mesh(G.get('c'), M.chrome, body); mesh(G.get('g'), M.gunmetal, body);
+  const dial = mesh(new THREE.CircleGeometry(0.205, 32), glow, body); dial.position.z = 0.03;
+  const tb = new Baker();
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; tb.add(new THREE.BoxGeometry(0.016, i % 3 ? 0.03 : 0.055, 0.01), 'k', xf(Math.sin(a) * 0.165, Math.cos(a) * 0.165, 0.036, 0, 1, 1, 1, 0, -a)); }
+  mesh(tb.geometries().get('k'), M.graphite, body);
+  const hand = new THREE.Group(); hand.position.z = 0.045; body.add(hand);
+  mesh(new THREE.BoxGeometry(0.026, 0.17, 0.012).translate(0, 0.07, 0), M.graphite, hand);
+  mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 12), M.graphite, hand).rotation.x = Math.PI / 2;
+  const flame = mesh(new THREE.ConeGeometry(0.065, 0.2, 12), glow, body); flame.position.set(0, -0.47, -0.05); flame.rotation.x = Math.PI;
+  return { root, body, hand, dial, flame, glow, M };
+}
+export function poseRace(r, anim, f) {
+  r.body.position.set(0, 0.95, 0); r.body.rotation.set(0, 0, 0, 'XYZ'); r.body.scale.setScalar(1);
+  r.dial.material = r.glow; r.flame.visible = true; r.flame.scale.set(1, 1, 1); r.hand.rotation.z = -0.6;
+  if (anim === 'fly') { r.body.position.y += f ? 0.04 : -0.02; r.body.rotation.z = f ? 0.09 : -0.09; r.hand.rotation.z = f ? -2.2 : -0.6; r.flame.scale.set(1, f ? 1.35 : 0.8, 1); }
+  else if (anim === 'aim') { r.dial.material = r.M.ePaper; r.body.rotation.x = -0.18; r.hand.rotation.z = 0; r.flame.scale.set(1.2, 1.5, 1.2); }
+  else if (anim === 'down') {                   // lying on the floor, dial up, blinking red while it waits for its twin
+    r.body.position.set(0, 0.2, 0); r.body.rotation.set(-1.32, 0, f ? 0.28 : 0.22); r.flame.visible = false;
+    r.dial.material = f ? r.M.eRed : r.glow; r.hand.rotation.z = f ? 2.4 : 0.3;
+  } else if (anim === 'die') {
+    const k = (f + 1) / 4;
+    r.body.position.y = 0.95 - 0.78 * k * k; r.body.rotation.set(-1.1 * k, 0.5 * k, 1.0 * k); r.flame.visible = false;
+    r.dial.material = f < 2 ? r.M.eRed : r.M.graphite; r.body.scale.setScalar(1 - 0.2 * k); r.hand.rotation.z = 1 + f;
+  }
+}
+
 // ------------------------------------------------------------------ first-person weapons (camera at origin looking -z)
 function flashStar(M) {
   const g = new THREE.Group();
@@ -296,6 +335,40 @@ export function poseGrinder(m, frame) {
   m.spin.rotation.z = fire ? Math.PI / 6 : 0;
   m.crank.rotation.x = fire ? -1.3 : frame === 'spin' ? -2.6 : 0;
   m.gun.position.set(0.03, fire ? -0.13 : -0.135, fire ? -0.23 : -0.24); m.gun.rotation.x = fire ? 0.49 : 0.45;
+}
+
+// Dark Roast: an espresso boiler turned pod launcher. A wide chrome barrel, a pressure gauge, a rack of pods,
+// and a portafilter for a fore grip.
+export function darkRoastModel(M, firstPerson = true) {
+  const root = new THREE.Group(), gun = new THREE.Group(); root.add(gun);
+  gun.position.set(0.02, -0.14, -0.24); gun.rotation.set(0.42, 0.04, 0);
+  mesh(new RoundedBoxGeometry(0.11, 0.09, 0.2, 2, 0.02), M.gunmetal, gun).position.set(0, 0, -0.04);
+  const barrel = mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.3, 20), M.chrome, gun); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.012, -0.27);
+  for (const z of [-0.17, -0.31, -0.41]) { const r = mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.022, 20), M.copper, gun); r.rotation.x = Math.PI / 2; r.position.set(0, 0.012, z); }
+  const gauge = new THREE.Group(); gauge.position.set(-0.04, 0.058, -0.11); gauge.rotation.x = -1.05; gun.add(gauge);   // on top, tipped back toward you
+  mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 18), M.copper, gauge).rotation.x = Math.PI / 2;
+  const face = mesh(new THREE.CircleGeometry(0.022, 18), M.cream, gauge); face.position.z = 0.0085;
+  const needle = mesh(new THREE.BoxGeometry(0.004, 0.02, 0.003).translate(0, 0.008, 0), M.eRed, gauge); needle.position.z = 0.011;
+  const mag = new THREE.Group(); mag.position.set(0.066, -0.006, -0.06); gun.add(mag);
+  for (let i = 0; i < 3; i++) {
+    const pod = mesh(new THREE.CylinderGeometry(0.017, 0.023, 0.03, 12), M.copper, mag); pod.rotation.z = -Math.PI / 2; pod.position.set(0, 0, -0.045 + i * 0.045);
+    mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.004, 12), M.foil, pod).position.y = -0.017;
+  }
+  const pf = new THREE.Group(); pf.position.set(0, -0.052, -0.2); gun.add(pf);
+  mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.03, 18), M.chrome, pf);
+  const handle = mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.12, 10), M.wood, pf); handle.rotation.z = 1.25; handle.position.set(0.055, -0.022, 0);
+  mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.03, 10), M.copper, gun).position.set(0.03, 0.058, -0.1);
+  mesh(new THREE.BoxGeometry(0.006, 0.012, 0.15), M.eCopper, gun).position.set(-0.057, -0.022, -0.04);
+  const stock = mesh(new RoundedBoxGeometry(0.06, 0.07, 0.2, 2, 0.015), M.wood, gun); stock.position.set(0, -0.03, 0.14); stock.rotation.x = -0.15; stock.visible = !firstPerson;
+  const flash = flashStar(M); flash.position.set(0, 0.012, -0.45); flash.scale.setScalar(1.7); gun.add(flash);
+  return { root, gun, needle, mag, flash };
+}
+export function poseDarkRoast(m, frame) {
+  const fire = frame === 'fire', load = frame === 'load';
+  m.flash.visible = fire; m.flash.rotation.z = 0.35;
+  m.needle.rotation.z = fire ? -1.4 : load ? -0.4 : 0.9;
+  m.mag.position.set(0.066, load ? -0.016 : -0.006, load ? -0.03 : -0.06);
+  m.gun.position.set(0.02, fire ? -0.128 : load ? -0.152 : -0.14, fire ? -0.222 : -0.24); m.gun.rotation.x = fire ? 0.52 : load ? 0.36 : 0.42;
 }
 
 // ------------------------------------------------------------------ pickups and decoration (world scale, feet at y = 0)
@@ -396,6 +469,28 @@ export function pickupModels(M) {
     const tag = mesh(new THREE.BoxGeometry(0.2, 0.2, 0.01), M.cream, g); tag.position.set(0, 0.46, 0.288);
     const dia = mesh(new THREE.BoxGeometry(0.11, 0.11, 0.012), M.graphite, tag); dia.rotation.z = Math.PI / 4;
     out.d = { g, size: 1.2 };
+  }
+  {   // D: the Dark Roast lying on the floor
+    const dr = darkRoastModel(M, false); dr.gun.position.set(0.3, 0.12, 0); dr.gun.rotation.set(0, Math.PI / 2, 0); dr.gun.scale.setScalar(2.0);
+    out.D = { g: dr.root, size: 1.35 };
+  }
+  const pod = (g, x, y, z, rx = 0, rz = 0) => {
+    const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.set(rx, 0, rz); g.add(p);
+    mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.075, 16), M.copper, p).position.y = 0.0375;
+    mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.008, 16), M.foil, p).position.y = 0.004;
+    mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 16), M.cupRed, p).position.y = 0.078;
+  };
+  {   // e: three pods
+    const g = new THREE.Group();
+    pod(g, -0.07, 0, 0.03); pod(g, 0.07, 0, 0.04); pod(g, 0.0, 0, -0.07); pod(g, 0.0, 0.085, 0.0, 0.0, 0.25);
+    out.e = { g, size: 0.42 };
+  }
+  {   // E: a sleeve of pods: an open box, pods standing in it
+    const g = new THREE.Group();
+    mesh(new RoundedBoxGeometry(0.4, 0.13, 0.22, 2, 0.012), M.cream, g).position.y = 0.065;
+    mesh(new THREE.BoxGeometry(0.402, 0.04, 0.222), M.cupRed, g).position.y = 0.07;
+    for (let i = 0; i < 5; i++) pod(g, -0.15 + i * 0.075, 0.12, i % 2 ? 0.045 : -0.045);
+    out.E = { g, size: 0.6 };
   }
   {   // M: desk monitor (decoration)
     const g = new THREE.Group();
