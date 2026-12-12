@@ -1,22 +1,23 @@
-// Touch (floating stick + look drag), mouse (pointer lock, drag fallback) and keyboard.
+// Touch (floating stick + look drag + a hold-to-fire button you can also drag to aim), mouse (pointer lock, drag fallback) and keyboard.
 export class Input {
   constructor(el, coarse, cb) {
     this.el = el; this.coarse = coarse; this.cb = cb;
     this.mx = 0; this.my = 0;                 // stick: x strafe right, y forward
     this.lookX = 0; this.lookY = 0;           // radians since last read
-    this.firing = false; this.fireTap = false; this.keys = new Set();
+    this.firing = false; this.fireId = null; this.keys = new Set();
     this.enabled = false; this.hadLock = false;
-    this.stick = { id: null, x0: 0, y0: 0 }; this.look = { id: null, x: 0, y: 0, moved: 0, t: 0 };
-    this.stickEl = document.getElementById('stick'); this.knobEl = document.getElementById('knob');
+    this.stick = { id: null, x0: 0, y0: 0 }; this.look = { id: null, x: 0, y: 0 };
+    this.stickEl = document.getElementById('stick'); this.knobEl = document.getElementById('knob'); this.fireEl = document.getElementById('h-fire');
     this.SENS = { touchX: 0.0062, touchY: 0.0048, mouse: 0.0022, drag: 0.0045 };
 
     el.addEventListener('pointerdown', e => this._down(e));
+    if (this.fireEl) this.fireEl.addEventListener('pointerdown', e => this._fireDown(e));
     addEventListener('pointermove', e => this._move(e), { passive: true });
     addEventListener('pointerup', e => this._up(e)); addEventListener('pointercancel', e => this._up(e));
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => this._key(e, true)); addEventListener('keyup', e => this._key(e, false));
     addEventListener('wheel', e => { if (this.enabled) this.cb.key(e.deltaY > 0 ? 'NextWeapon' : 'PrevWeapon'); }, { passive: true });
-    addEventListener('blur', () => { this.keys.clear(); this.firing = false; this.cb.blur(); });
+    addEventListener('blur', () => { this.keys.clear(); this.firing = false; this._fireUp(); this.cb.blur(); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === el;
       if (!locked && this.hadLock) this.cb.lockLost();
@@ -30,7 +31,7 @@ export class Input {
   }
   unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
   reset() {
-    this.mx = this.my = 0; this.lookX = this.lookY = 0; this.firing = this.fireTap = false; this.keys.clear();
+    this.mx = this.my = 0; this.lookX = this.lookY = 0; this.firing = false; this._fireUp(); this.keys.clear();
     this.stick.id = this.look.id = null; this.stickEl.style.display = 'none';
   }
   read() {                                     // movement + look for this frame
@@ -39,8 +40,8 @@ export class Input {
     let s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + this.mx;
     const m = Math.hypot(f, s); if (m > 1) { f /= m; s /= m; }
     const turn = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
-    const out = { f, s, lx: this.lookX, ly: this.lookY, turn, fire: this.firing || this.fireTap || k.has('Space') };
-    this.lookX = this.lookY = 0; this.fireTap = false;
+    const out = { f, s, lx: this.lookX, ly: this.lookY, turn, fire: this.firing || this.fireId !== null || k.has('Space') };
+    this.lookX = this.lookY = 0;
     return out;
   }
 
@@ -52,11 +53,21 @@ export class Input {
     if (e.clientX < innerWidth * 0.42 && this.stick.id === null) {
       Object.assign(this.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY }); this.mx = this.my = 0;
       this.stickEl.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; this.knobEl.style.transform = ''; this.stickEl.style.display = 'block';
-    } else if (this.look.id === null) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, t: performance.now() });
+    } else if (this.look.id === null) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY });
   }
+  // the FIRE button: fires while held; the same thumb aims by dragging, unless another thumb is already aiming
+  _fireDown(e) {
+    e.preventDefault(); e.stopPropagation(); this.cb.gesture();
+    if (!this.enabled || this.fireId !== null) return;
+    this.fireId = e.pointerId; this.fireEl.classList.add('on');
+    try { this.fireEl.setPointerCapture(e.pointerId); } catch (err) {}
+    if (this.look.id === null) Object.assign(this.look, { id: e.pointerId, x: e.clientX, y: e.clientY });
+  }
+  _fireUp() { this.fireId = null; if (this.fireEl) this.fireEl.classList.remove('on'); }
   _move(e) {
     if (!this.enabled) return;
     if (e.pointerType === 'mouse') {
+      if (this.firing && !(e.buttons & 1)) this.firing = false;   // the left button came up while another was held
       if (this.locked) { this.lookX += e.movementX * this.SENS.mouse; this.lookY += e.movementY * this.SENS.mouse; }
       else if (e.buttons) { this.lookX += e.movementX * this.SENS.drag; this.lookY += e.movementY * this.SENS.drag; }
       return;
@@ -69,17 +80,15 @@ export class Input {
       this.knobEl.style.transform = `translate(${ox}px,${oy}px)`;
     } else if (e.pointerId === this.look.id) {
       const dx = e.clientX - this.look.x, dy = e.clientY - this.look.y;
-      this.look.moved += Math.abs(dx) + Math.abs(dy); this.look.x = e.clientX; this.look.y = e.clientY;
+      this.look.x = e.clientX; this.look.y = e.clientY;
       this.lookX += dx * this.SENS.touchX; this.lookY += dy * this.SENS.touchY;
     }
   }
   _up(e) {
     if (e.pointerType === 'mouse') { this.firing = false; return; }
+    if (e.pointerId === this.fireId) this._fireUp();
     if (e.pointerId === this.stick.id) { this.stick.id = null; this.mx = this.my = 0; this.stickEl.style.display = 'none'; }
-    else if (e.pointerId === this.look.id) {
-      if (this.look.moved < 10 && performance.now() - this.look.t < 250) this.fireTap = true;
-      this.look.id = null;
-    }
+    else if (e.pointerId === this.look.id) this.look.id = null;
   }
   _key(e, down) {
     const k = e.code;

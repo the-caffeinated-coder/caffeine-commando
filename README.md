@@ -24,9 +24,9 @@ Needs WebGL 2. LibreWolf and hardened Firefox switch it off: set `webgl.disabled
 |---|---|---|
 | Move | Left thumb (floating stick) | W A S D |
 | Aim | Right thumb drag | Mouse (click to lock) |
-| Fire | Automatic when a bug is in your sights (aim up/down is automatic) | Click or Space |
+| Fire | Hold the FIRE button; drag it to aim while firing. Shots go to the bug nearest your crosshair | Click or Space |
 | Weapons | Tap the ammo panel | 1, 2, 3, 4, Q or mouse wheel |
-| Other | Buttons: pixel size, sound, pause | P pause · G pixel size · M sound · T auto-fire |
+| Other | Buttons: pixel size, sound, AUTO (auto-fire, off by default), pause | P pause · G pixel size · M sound · T auto-fire |
 
 Doors open as you walk up to them. Coloured doors need the matching access badge. Some walls look a little different: push them. Glowing green coolant hurts to stand in, and so does a live firewall. Glowing router pads send you somewhere else.
 

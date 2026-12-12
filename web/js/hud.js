@@ -5,7 +5,7 @@ export class Hud {
   constructor() {
     this.e = { hud: $('hud'), hp: $('h-hp'), hpbar: $('h-hpbar'), left: $('h-left'), wname: $('h-wname'), ammo: $('h-ammo'), kills: $('h-kills'),
       badges: $('h-badges'), msgs: $('h-msgs'), cross: $('h-cross'), vign: $('vign'), flash: $('pickflash'), stats: $('stats'),
-      ov: $('overlay'), ovIn: $('ov'), toast: $('toast'), px: $('b-px'), snd: $('b-snd'), pause: $('b-pause'), weapon: $('h-right') };
+      ov: $('overlay'), ovIn: $('ov'), toast: $('toast'), px: $('b-px'), snd: $('b-snd'), auto: $('b-auto'), pause: $('b-pause'), weapon: $('h-right') };
     this.last = {}; this.msgs = [];
   }
   show(v) { this.e.hud.style.display = v ? '' : 'none'; }

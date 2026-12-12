@@ -4,6 +4,7 @@ import { spriteMesh, setFrame } from './sprites.js';
 import { P } from './palette.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const GONE = 0.5;                                // seconds after death that a bug's sprite disappears
 const TYPES = {
   glitch:  { hp: 3,  r: 0.3,  height: 0.5, speed: 3.5, eye: 0.3, hitY: 0.22, hitR: 0.34 },
   crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 },
@@ -426,12 +427,12 @@ export class Enemies {
     }
   }
 
-  _render(p) {
+  _render(p) {                                   // dead bugs play their 4 death frames (0.11 s each), then vanish: no corpses
     const cam = this.camera.position, glow = 1 + this.flash, now = performance.now() / 1000;
     for (const pr of this.pairs) this._tether(pr, cam, now);
     for (const e of this.list) {
       const m = e.m; m.position.set(e.x, e.y - (e.type === 'popup' ? (1 - e.rise) * e.T.sink : 0), e.z);
-      m.visible = (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
+      m.visible = (e.alive || e.deathT < GONE) && (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
       if (!m.visible) continue;
       const view = Math.atan2(cam.x - e.x, cam.z - e.z); m.rotation.y = view;
       const rows = e.sh.rows; let row, col;

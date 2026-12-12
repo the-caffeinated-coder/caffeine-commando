@@ -39,7 +39,8 @@ function boot() {
   const fx = new Fx(gfx.scene), sound = new Sound(), hud = new Hud();
   sound.on = store.get('cc.sound', '1') === '1';
   const player = new Player({ gfx, sheets: sheets.weapons, fx, sound });
-  player.autoFire = player.assist = coarse;
+  player.assist = coarse; player.autoFire = store.get('cc.auto', '0') === '1';
+  document.body.classList.toggle('touch', coarse);
   const roast = new Roast({ scene: gfx.scene, camera: gfx.camera, fx, sound });
   player.onLaunch = (o, d) => roast.launch(o, d);
   roast.onBlast = at => fx.shake(Math.max(0, 0.35 - Math.hypot(at.x - player.x, at.z - player.z) * 0.03));
@@ -84,7 +85,7 @@ function boot() {
   }
 
   // ---- menus
-  const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> AIM<br>FIRE IS AUTOMATIC &nbsp; <b>TAP AMMO</b> SWITCH WEAPON'
+  const KEYS = coarse ? '<b>LEFT THUMB</b> MOVE &nbsp; <b>RIGHT THUMB</b> AIM<br><b>HOLD FIRE</b> SHOOT (DRAG IT TO AIM) &nbsp; <b>TAP AMMO</b> SWITCH WEAPON &nbsp; <b>AUTO</b> AUTO-FIRE'
     : '<b>WASD</b> MOVE &nbsp; <b>MOUSE</b> AIM &nbsp; <b>CLICK</b> FIRE<br><b>1 2 3 4 Q</b> WEAPONS &nbsp; <b>P</b> PAUSE &nbsp; <b>T</b> AUTO-FIRE';
   function showTitle() {
     state = 'title'; hud.show(false); input.enabled = false; input.unlock();
@@ -162,11 +163,13 @@ function boot() {
     gfx.setPixel(p); store.set('cc.pixel', p); hud.e.px.textContent = PIXEL[p].label; hud.toast('PIXELS: ' + PIXEL[p].label); paintPaused = true;
   }
   function toggleSound() { sound.setOn(!sound.on); store.set('cc.sound', sound.on ? '1' : '0'); hud.e.snd.classList.toggle('off', !sound.on); hud.toast(sound.on ? 'SOUND ON' : 'SOUND OFF'); }
+  function toggleAuto() { player.autoFire = !player.autoFire; store.set('cc.auto', player.autoFire ? '1' : '0'); hud.e.auto.classList.toggle('off', !player.autoFire); hud.toast(player.autoFire ? 'AUTO-FIRE ON' : 'AUTO-FIRE OFF'); }
   hud.e.px.addEventListener('click', cyclePixel);
+  hud.e.auto.addEventListener('click', toggleAuto);
   hud.e.snd.addEventListener('click', () => { sound.unlock(); toggleSound(); });
   hud.e.pause.addEventListener('click', () => state === 'play' ? pause() : resume());
   hud.e.weapon.addEventListener('pointerdown', e => { e.stopPropagation(); if (state === 'play') player.cycle(1); });
-  hud.e.px.textContent = PIXEL[gfx.pixel].label; hud.e.snd.classList.toggle('off', !sound.on);
+  hud.e.px.textContent = PIXEL[gfx.pixel].label; hud.e.snd.classList.toggle('off', !sound.on); hud.e.auto.classList.toggle('off', !player.autoFire);
 
   const input = new Input($('game'), coarse, {
     gesture: () => sound.unlock(),
@@ -181,7 +184,7 @@ function boot() {
       if (k === 'Digit4') { player.switchTo('roast'); return true; }
       if (k === 'KeyQ' || k === 'NextWeapon') { player.cycle(1); return true; }
       if (k === 'PrevWeapon') { player.cycle(-1); return true; }
-      if (k === 'KeyT') { player.autoFire = !player.autoFire; hud.toast(player.autoFire ? 'AUTO-FIRE ON' : 'AUTO-FIRE OFF'); return true; }
+      if (k === 'KeyT') { toggleAuto(); return true; }
       if (k === 'KeyM') { toggleSound(); return true; }
       if (k === 'KeyG') { cyclePixel(); return true; }
       return false;

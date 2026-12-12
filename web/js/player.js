@@ -119,7 +119,7 @@ export class Player {
     }
     const W = WEAPONS[this.weapon];
     this.fireCd -= dt;
-    this.target = this.autoFire ? this.findTarget(enemies, level, 0.12, true) : this.findTarget(enemies, level, 0.04, false);
+    this.target = this.autoFire ? this.findTarget(enemies, level, 0.12, true) : this.findTarget(enemies, level, this.assist ? 0.06 : 0.04, false);
     const hasAmmo = !W.ammo || this.ammo[W.ammo] > 0;
     if (playing && this.alive && !this.pending && (inp.fire || (this.autoFire && this.target)) && this.fireCd <= 0) {
       if (hasAmmo) this.fire(enemies, level, W);
@@ -144,7 +144,7 @@ export class Player {
     this.fireCd = W.rate; if (W.ammo) this.ammo[W.ammo]--;
     this.seqI = 0; this._frame(W.seq[0][0]); this.seqT = W.seq[0][1];
     const aim = V2;
-    if (this.target && this.autoFire) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
+    if (this.target && (this.autoFire || this.assist)) aim.subVectors(enemies.center(this.target, V1), o).normalize(); else cam.getWorldDirection(aim);
     const right = V3.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const muzzle = new THREE.Vector3().copy(o).addScaledVector(aim, 0.6).addScaledVector(right, this.weapon === 'single' ? 0.1 : this.weapon === 'grinder' ? 0.03 : 0.02).add(new THREE.Vector3(0, -0.18, 0));
     if (W.projectile) {                          // the pod flies from your eye along your aim (it's drawn once it clears the barrel)
