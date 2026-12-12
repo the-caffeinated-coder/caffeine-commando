@@ -11,8 +11,10 @@ const PICKUP = {
   u: { label: 'BLUE ACCESS BADGE', ok: () => true, give: p => { p.badges.add('blue'); } },
   n: { label: 'GROUNDS +20', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 20); } },
   N: { label: 'TIN OF GROUNDS +50', ok: p => p.ammo.grounds < p.maxAmmo.grounds, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 50); } },
-  Z: { label: 'YOU GOT THE GRINDER!', weapon: 'grinder', ok: () => true, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 40); p.giveWeapon('grinder'); } }
+  Z: { label: 'YOU GOT THE GRINDER!', weapon: 'grinder', ok: () => true, give: p => { p.ammo.grounds = Math.min(p.maxAmmo.grounds, p.ammo.grounds + 40); p.giveWeapon('grinder'); } },
+  y: { label: 'YELLOW ACCESS BADGE', ok: () => true, give: p => { p.badges.add('yellow'); } }
 };
+const SOLID = { m: 0.42, d: 0.34 };             // decorations you can't walk through: radius
 
 export class Things {
   constructor({ scene, level, sheets, sound }) {
@@ -24,7 +26,7 @@ export class Things {
       const y = level.at(it.x, it.z).floor;
       m.position.set(it.x, y, it.z); scene.add(m);
       const obj = { ...it, y, m, phase: Math.random() * 6, deco: !PICKUP[it.k] };
-      if (it.k === 'm') this.solids.push({ x: it.x, z: it.z, r: 0.42 });
+      if (SOLID[it.k]) this.solids.push({ x: it.x, z: it.z, r: SOLID[it.k] });
       this.items.push(obj);
     }
     this.onPickup = () => {};

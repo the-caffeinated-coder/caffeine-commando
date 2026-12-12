@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Caffeine Commando</title>
-<meta name="description" content="A free, open-source retro first-person shooter. Clear the bugs out of a data centre on the night shift: two levels so far, the loading dock and the server hall. Plays in your browser, no install, no ads, no tracking.">
+<meta name="description" content="A free, open-source retro first-person shooter. Clear the bugs out of a data centre on the night shift: three levels so far, the loading dock, the server hall and the cooling plant. Plays in your browser, no install, no ads, no tracking.">
 <meta name="theme-color" content="#07080a">
 <link rel="canonical" href="https://the-caffeinated-coder.github.io/caffeine-commando/">
 <link rel="icon" href="img/favicon.png">
@@ -180,12 +180,12 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
         <div>
           <div class="tag">NOW ON THE FLOOR</div>
           <h3 style="margin-top:8px">Episode 1: Night Shift</h3>
-          <div style="color:var(--dim)">Levels 1 and 2 of 5: Loading Dock, Server Hall</div>
+          <div style="color:var(--dim)">Levels 1 to 3 of 5: Loading Dock, Server Hall, Cooling Plant</div>
         </div>
         <dl>
-          <dt>Bugs (Regular)</dt><dd>23 · 40</dd>
-          <dt>Secrets</dt><dd>1 · 2</dd>
-          <dt>Par time</dt><dd>3:00 · 4:00</dd>
+          <dt>Bugs (Regular)</dt><dd>23 · 40 · 46</dd>
+          <dt>Secrets</dt><dd>1 · 2 · 3</dd>
+          <dt>Par time</dt><dd>3:00 · 4:00 · 5:00</dd>
           <dt>Price</dt><dd>Free</dd>
         </dl>
         <div class="keys"><b>WASD</b> move · <b>mouse</b> aim · <b>click</b> fire · <b>1 2 3 Q</b> weapons · <b>P</b> pause<br>On a phone: left thumb moves, right thumb aims, fire is automatic.</div>
@@ -221,7 +221,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
   <div class="wrap lv">
     <div>
       <h2>Level 2: Server Hall</h2>
-      <p>The lift lets you out under a raised floor of server racks, and the bugs have the run of the aisles. Push through to the UPS room, then the tape library, where the blue access badge opens the way to the network operations centre and the next lift.</p>
+      <p>The lift lets you out under a raised floor of server racks, and the bugs have the run of the aisles. Push through to the UPS room, then the tape library, where the blue access badge opens the way to the network operations centre and the lift down to the Cooling Plant.</p>
       <p>The Grinder is waiting in the UPS room. So are the battery cabinets.</p>
       <div class="figs">
         <div class="fig"><b>26/40/55</b><span>bugs on Decaf, Regular and Espresso</span></div>
@@ -239,6 +239,27 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
   </div>
 </section>
 
+<section id="level3" class="band" style="padding-top:0">
+  <div class="wrap lv">
+    <div>
+      <h2>Level 3: Cooling Plant</h2>
+      <p>Down among the machines that keep the servers cold. A chiller hall seven metres tall, with steel stairs up to a catwalk over the chillers. A pump room where the coolant runs hot and green, and hurts to stand in. A yard of cooling towers under the night sky. The yellow access badge is in water treatment, and the way out runs through the control room behind the yellow door.</p>
+      <p>The Grinder is waiting on a plinth in the coolant. Go and get it. Then watch out for the Memory Leaks: the longer you leave one, the bigger it gets.</p>
+      <div class="figs">
+        <div class="fig"><b>32/46/63</b><span>bugs on Decaf, Regular and Espresso</span></div>
+        <div class="fig"><b>5:00</b><span>par time on the score screen</span></div>
+        <div class="fig"><b>3</b><span>secrets. One is hiding behind a cooling tower.</span></div>
+        <div class="fig"><b>1</b><span>yellow badge door between you and the lift</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <figure><img class="px" src="img/shot-catwalk.png" alt="From the catwalk, The Grinder fires down on Memory Leaks and Glitches between the chillers" loading="lazy" width="569" height="320"><figcaption>The chiller hall, from the catwalk.</figcaption></figure>
+      <figure><img class="px" src="img/shot-coolant.png" alt="The pump room: a channel of glowing green coolant, The Grinder on a plinth in it, a Memory Leak on the far bank" loading="lazy" width="569" height="320"><figcaption>The Grinder sits in the hot coolant.</figcaption></figure>
+      <figure><img class="px" src="img/shot-yard.png" alt="The cooling-tower yard at night: Memory Leaks and Web Crawlers by a pipe rack, a glob in the air" loading="lazy" width="569" height="320"><figcaption>The tower yard. Duck the globs.</figcaption></figure>
+      <figure><img class="px" src="img/shot-control.png" alt="Looking through the control room window from the catwalk: a Pop-up aims from behind the consoles" loading="lazy" width="569" height="320"><figcaption>The control room's windows work both ways.</figcaption></figure>
+    </div>
+  </div>
+</section>
 <section id="bugs" class="band alt">
   <div class="wrap">
     <h2>Bugs</h2>
@@ -256,9 +277,12 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
         <div class="spec"><img class="px" src="img/popup.png" alt="Pop-up sprite: an error dialog on a telescoping mast" width="84" height="140"></div>
         <div class="txt"><h3>Pop-up</h3><p>An error dialog that lives under a floor hatch. It rises when it sees you, its title bar flashes red, and it fires an error bolt you can sidestep. It can only be hit while it's up. New on Level 2.</p><div class="stat"><span>5 HP</span><span>Ranged</span><span>Hides</span></div></div>
       </article>
+      <article class="bug">
+        <div class="spec"><img class="px" src="img/leak.png" alt="Memory Leak sprite: a heap of green ooze with RAM sticks in it" width="162" height="165"></div>
+        <div class="txt"><h3>Memory Leak</h3><p>A heap of ooze with RAM sticks in it. Slow, but it lobs globs at you and swallows you up close. Once it's awake it keeps growing, and growing heals it, so finish what you start. New on Level 3.</p><div class="stat"><span>8 to 40 HP</span><span>Grows</span><span>Lobs globs</span></div></div>
+      </article>
     </div>
     <div class="soon">
-      <div><b>MEMORY LEAK</b>Coming in Episode 1.</div>
       <div><b>RACE CONDITION</b>Coming in Episode 1.</div>
       <div><b>LEGACY MONOLITH</b>The boss of the Legacy Vault.</div>
     </div>
@@ -284,6 +308,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
       <div><img class="px" src="img/pickup-grounds-tin.png" alt="" width="74" height="68"><span><b>Tin of grounds</b>+50 grounds</span></div>
       <div><img class="px" src="img/pickup-badge.png" alt="" width="30" height="57"><span><b>Red badge</b>Opens red doors</span></div>
       <div><img class="px" src="img/pickup-badge-blue.png" alt="" width="40" height="76"><span><b>Blue badge</b>Opens blue doors</span></div>
+      <div><img class="px" src="img/pickup-badge-yellow.png" alt="" width="40" height="76"><span><b>Yellow badge</b>Opens yellow doors</span></div>
     </div>
   </div>
 </section>
@@ -296,7 +321,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
       <div class="lift" aria-label="Levels">
         <div class="on"><i>1</i><span><b>Loading Dock</b>Trucks, freight office, stores</span><em>PLAYABLE</em></div>
         <div class="on"><i>2</i><span><b>Server Hall</b>Raised floor, UPS room, tape library, NOC</span><em>PLAYABLE</em></div>
-        <div><i>3</i><span><b>Cooling Plant</b></span><em>BREWING</em></div>
+        <div class="on"><i>3</i><span><b>Cooling Plant</b>Chiller hall, pump room, tower yard, control room</span><em>PLAYABLE</em></div>
         <div><i>4</i><span><b>Network Core</b></span><em>BREWING</em></div>
         <div><i>5</i><span><b>Legacy Vault</b>Boss level</span><em>BREWING</em></div>
       </div>
@@ -304,11 +329,11 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
     <div>
       <h3>Difficulty</h3>
       <div class="diff">
-        <div><b>DECAF</b><strong>15 / 26</strong><span>Fewer bugs. A gentle start.</span></div>
-        <div><b>REGULAR</b><strong>23 / 40</strong><span>The way it is meant to be brewed.</span></div>
-        <div><b>ESPRESSO</b><strong>27 / 55</strong><span>More bugs. No mercy.</span></div>
+        <div><b>DECAF</b><strong>15 / 26 / 32</strong><span>Fewer bugs. A gentle start.</span></div>
+        <div><b>REGULAR</b><strong>23 / 40 / 46</strong><span>The way it is meant to be brewed.</span></div>
+        <div><b>ESPRESSO</b><strong>27 / 55 / 63</strong><span>More bugs. No mercy.</span></div>
       </div>
-      <p class="note">Numbers are bugs on Level 1 / Level 2. Once you've reached Level 2 you can start there from the menu. An Android app is planned, then F-Droid.</p>
+      <p class="note">Numbers are bugs on Levels 1 / 2 / 3. Once you've reached a level you can start there from the menu. An Android app is planned, then F-Droid.</p>
     </div>
   </div>
 </section>
@@ -328,7 +353,7 @@ footer .mark{font:normal 12px var(--px);color:var(--amber);margin-right:auto}
           <tr><td>Extras</td><td><kbd>G</kbd> pixel size · <kbd>M</kbd> sound · <kbd>T</kbd> auto-fire</td><td>Buttons, top right</td></tr>
         </tbody>
       </table></div>
-      <p class="note">Doors open as you walk up to them. Coloured doors need the matching badge.</p>
+      <p class="note">Doors open as you walk up to them. Coloured doors need the matching badge. Glowing green coolant hurts.</p>
     </div>
     <div class="box">
       <h3>Won't start?</h3>

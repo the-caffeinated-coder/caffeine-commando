@@ -142,8 +142,8 @@ with sync_playwright() as pw:
     js(page, 'c.tp(5.4, 6.5, a)', WEST); hold(page, 'KeyW', 1.2); page.wait_for_timeout(2200)
     check('the exit lift ends the level with a score screen', js(page, 'c.state') == 'tally' and 'SERVER HALL' in page.inner_text('#ov'))
     page.screenshot(path=f'{out}/10-tally.png')
-    page.click('text=CONTINUE'); page.wait_for_timeout(200)
-    check('continue says what is next', 'TO BE BREWED' in page.inner_text('#ov') and 'LEVEL 2' in page.inner_text('#ov'))
+    page.click('text=CONTINUE'); page.wait_for_timeout(300)
+    check('continue goes on to Level 3, the Cooling Plant', js(page, 'c.state') == 'play' and js(page, 'c.level.def.id') == 'e1m3')
     # Level 1 -> Level 2 carries health, weapons and ammo; a restart goes back to them
     js(page, 'c.startLevel(0, 1)'); js(page, 'c.freeze(true)'); js(page, "c.player.giveWeapon('press')"); js(page, 'c.player.ammo.beans = 17'); js(page, 'c.player.hp = 64')
     js(page, 'c.tp(45.5, 3.5, a)', EAST); hold(page, 'KeyW', 1.2); page.wait_for_timeout(2200)

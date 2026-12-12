@@ -7,9 +7,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const TYPES = {
   glitch:  { hp: 3,  r: 0.3,  height: 0.5, speed: 3.5, eye: 0.3, hitY: 0.22, hitR: 0.34 },
   crawler: { hp: 24, r: 0.55, height: 1.0, speed: 2.7, eye: 0.7, hitY: 0.62, hitR: 0.66 },
-  popup:   { hp: 5,  r: 0.35, height: 1.8, speed: 0,   eye: 1.4, hitY: 1.38, hitR: 0.5, sink: 1.85 }
+  popup:   { hp: 5,  r: 0.35, height: 1.8, speed: 0,   eye: 1.4, hitY: 1.38, hitR: 0.5, sink: 1.85 },
+  // Memory Leak: these are its sizes when it is new (k = 0); LEAK below says what it grows to (k = 1)
+  leak:    { hp: 8,  r: 0.26, height: 0.5, speed: 2.4, eye: 0.35, hitY: 0.24, hitR: 0.34 }
 };
+const LEAK = { hp: 40, r: 0.62, height: 1.1, speed: 1.4, eye: 0.85, hitY: 0.62, hitR: 0.8, s0: 0.55, s1: 1.4, grow: [55, 42, 32] };
 const BOLT = { speed: 9.5, dmg: 9, life: 5 };
+const GLOB = { speed: 8, g: 14, life: 4 };
 // tiny pixel textures for the Pop-up's floor hatch and its error bolt
 function pixTex(w, h, paint) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g);
@@ -30,8 +34,14 @@ function boltTex() {
     for (let i = 0; i < 6; i++) { box(g, 3 + i, 3 + i, 1, 1, P.w1); box(g, 8 - i, 3 + i, 1, 1, P.w1); }
   });
 }
+function globTex() {                           // a Memory Leak's glob: a green blob with a highlight
+  return pixTex(12, 12, g => {
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const d = Math.hypot(i - 5.5, j - 6); if (d < 5.6) box(g, i, j, 1, 1, d > 4.6 ? P.g2 : j < 5 ? P.g4 : P.g3); }
+    box(g, 3, 3, 3, 2, P.g5); box(g, 4, 2, 1, 1, P.w1); box(g, 7, 8, 2, 1, P.g1);
+  });
+}
 const steer = { x: 0, z: 0, door: null };
-const V1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), NRM = new THREE.Vector3();
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), NRM = new THREE.Vector3();
 const lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 function raySphere(o, d, cx, cy, cz, r) {
@@ -47,7 +57,7 @@ export class Enemies {
     this.flash = 0;
     const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
     this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
-    this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.hatches = null; this.hatchTex = null;
+    this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.globMat = null; this.hatches = null; this.hatchTex = null;
   }
   dispose() {
     for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); if (e.hatch) this.scene.remove(e.hatch); }
@@ -73,6 +83,7 @@ export class Enemies {
     const e = { type, T, sh, m, x, z, y, vx: 0, vz: 0, vy: 0, yaw: Math.PI - a, hp: T.hp, alive: true, awake: false, state: 'idle', st: 0,
       anim: Math.random() * 4, flash: 0, atkCd: 0.6, leapCd: 1 + Math.random() * 1.5, look: Math.random() * 0.3, deathT: 0, stuck: 0, seed: Math.random() * 10 };
     if (type === 'crawler') { e.laser = new THREE.Mesh(this.laserGeo, this.laserMat.clone()); e.laser.visible = false; this.scene.add(e.laser); }
+    if (type === 'leak') { e.T = { ...T }; e.k = 0; e.maxHp = T.hp; e.spitCd = 1.5 + Math.random() * 2; this._grow(e, 0); }
     if (type === 'popup') {                        // hides under a floor hatch until it pops up
       e.rise = 0; e.state = 'down'; e.cd = 0.3 + Math.random() * 0.8; e.hy = T.hitY - T.sink; m.visible = false;
       const hg = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), l = this.level.spriteLight(x, z) * 1.1;
@@ -85,6 +96,13 @@ export class Enemies {
   }
   get alive() { return this.list.filter(e => e.alive); }
   wake(e) { if (e.awake || !e.alive) return; e.awake = true; if (e.type !== 'popup') e.state = 'chase'; this.sound.alert(e.x, e.z, e.type); }
+  // a Memory Leak at growth k (0..1): bigger, slower, tougher; growing heals it by the same amount its maximum rises
+  _grow(e, k) {
+    const T = TYPES.leak, L = LEAK; e.k = Math.min(1, k);
+    for (const key of ['r', 'height', 'speed', 'eye', 'hitY', 'hitR']) e.T[key] = lerp(T[key], L[key], e.k);
+    const max = lerp(T.hp, L.hp, e.k); e.hp += max - e.maxHp; e.maxHp = max;
+    e.m.scale.setScalar(lerp(L.s0, L.s1, e.k));
+  }
   noise(px, pz) { for (const e of this.list) if (e.alive && !e.awake && this.level.pathDist(e.x, e.z) <= 26) this.wake(e); }
 
   update(dt, p) {
@@ -104,7 +122,7 @@ export class Enemies {
         e.anim += dt * 0.5;
         continue;
       }
-      if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else this._popup(e, dt, p);
+      if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else if (e.type === 'leak') this._leak(e, dt, p); else this._popup(e, dt, p);
     }
     if (!this.frozen) this._bolts(dt, p);
     this._render(p);
@@ -231,35 +249,83 @@ export class Enemies {
     if (e.state !== 'down') e.yaw = angLerp(e.yaw, Math.atan2(dx, dz), Math.min(1, dt * 6));
     e.hy = T.hitY - (1 - e.rise) * T.sink;
   }
+  // Memory Leak: oozes after you (slower as it grows), lobs globs of leaked memory, engulfs you up close
+  _leak(e, dt, p) {
+    const L = this.level, dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), dy = Math.abs(p.y - e.y);
+    e.st -= dt; e.atkCd -= dt; e.spitCd -= dt;
+    if (e.k < 1) this._grow(e, e.k + dt / LEAK.grow[L.diff]);
+    const reach = e.T.r + 0.55;
+    switch (e.state) {
+      case 'chase':
+        if (d < reach && dy < 1.0 && e.atkCd <= 0) { e.state = 'attack'; e.st = 0.5; e.hit = false; break; }
+        if (e.spitCd <= 0 && d > 3.5 && d < 15 && L.sight(e.x, e.y + e.T.eye, e.z, p.x, p.y + 1.3, p.z)) { e.state = 'spit'; e.st = 0.45; this.sound.leakSpit(e.x, e.z); break; }
+        if (d > reach * 0.8) this._chase(e, dt, p, e.T.speed * (0.65 + 0.6 * Math.max(0, Math.sin(e.anim * 1.6 + e.seed))), 5);
+        else { e.vx *= 0.8; e.vz *= 0.8; }
+        this._move(e, dt);
+        break;
+      case 'attack':                            // rears up, then slams down on you
+        e.vx *= 0.85; e.vz *= 0.85; this._move(e, dt);
+        if (!e.hit && e.st < 0.22) { e.hit = true; this.sound.leakHit(e.x, e.z); if (d < reach + 0.25 && dy < 1.0) this.onHurt(Math.round(lerp(5, 14, e.k)), e); }
+        if (e.st <= 0) { e.state = 'chase'; e.atkCd = 0.55; }
+        break;
+      case 'spit':
+        e.vx *= 0.8; e.vz *= 0.8; this._move(e, dt);
+        if (e.st <= 0) { this._lob(e, p); e.state = 'chase'; e.spitCd = 2.6 + Math.random() * 1.8; }
+        break;
+    }
+    e.yaw = angLerp(e.yaw, d < 4 || e.state !== 'chase' ? Math.atan2(dx, dz) : Math.atan2(e.vx, e.vz), Math.min(1, dt * 6));
+    e.anim += dt * (1.6 + Math.hypot(e.vx, e.vz) * 1.4);
+  }
+  // projectiles: a pool of camera-facing quads. Error bolts fly straight; globs arc under gravity.
+  _shot(kind) {
+    if (kind === 'bolt' && !this.boltMat) this.boltMat = new THREE.MeshBasicMaterial({ map: boltTex(), fog: false });
+    if (kind === 'glob' && !this.globMat) this.globMat = new THREE.MeshBasicMaterial({ map: globTex(), fog: false, alphaTest: 0.5 });
+    let b = this.bolts.find(q => !q.on && q.kind === kind);
+    if (!b) { b = { kind, m: new THREE.Mesh(this.boltGeo, kind === 'bolt' ? this.boltMat : this.globMat), pos: new THREE.Vector3(), vel: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
+    b.on = true; b.t = 0; b.m.visible = true; b.m.scale.setScalar(1);
+    return b;
+  }
   _fireBolt(e, p) {
-    if (!this.boltMat) this.boltMat = new THREE.MeshBasicMaterial({ map: boltTex(), fog: false });
-    let b = this.bolts.find(q => !q.on);
-    if (!b) { b = { m: new THREE.Mesh(this.boltGeo, this.boltMat), pos: new THREE.Vector3(), dir: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
-    const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    const b = this._shot('bolt'), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
     b.pos.set(e.x + fx * 0.15 - fz * 0.29, e.y + 1.38, e.z + fz * 0.15 + fx * 0.29);
-    b.dir.set(p.x - b.pos.x, p.y + 1.25 - b.pos.y, p.z - b.pos.z).normalize();
-    b.on = true; b.t = 0; b.m.visible = true; b.m.position.copy(b.pos);
+    b.vel.set(p.x - b.pos.x, p.y + 1.25 - b.pos.y, p.z - b.pos.z).normalize().multiplyScalar(BOLT.speed);
+    b.g = 0; b.dmg = BOLT.dmg; b.life = BOLT.life; b.color = 0xff5040; b.m.position.copy(b.pos);
     this.sound.popFire(e.x, e.z);
+  }
+  _lob(e, p) {                                  // aimed to land on you, leading you a little
+    const b = this._shot('glob'), s = lerp(LEAK.s0, LEAK.s1, e.k), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    b.pos.set(e.x + fx * 0.35 * s, e.y + 0.45 * s, e.z + fz * 0.35 * s);
+    const tx = p.x + p.vx * 0.35, tz = p.z + p.vz * 0.35, hx = tx - b.pos.x, hz = tz - b.pos.z, h = Math.hypot(hx, hz) || 1e-3;
+    const t = Math.max(0.35, h / GLOB.speed), dy = p.y + 1.0 - b.pos.y;
+    b.vel.set(hx / t, (dy + 0.5 * GLOB.g * t * t) / t, hz / t);
+    b.g = GLOB.g; b.dmg = Math.round(lerp(5, 11, e.k)); b.life = GLOB.life; b.color = 0x4ccc68; b.m.scale.setScalar(lerp(1.1, 1.7, e.k)); b.m.position.copy(b.pos);
   }
   _bolts(dt, p) {
     const L = this.level, cam = this.camera;
     for (const b of this.bolts) {
       if (!b.on) continue;
       b.t += dt;
-      const step = BOLT.speed * dt, wt = L.ray(b.pos.x, b.pos.y, b.pos.z, b.dir.x, b.dir.y, b.dir.z, step, NRM);
+      const sp = b.vel.length(), step = sp * dt; V2.copy(b.vel).divideScalar(sp || 1);
+      const wt = L.ray(b.pos.x, b.pos.y, b.pos.z, V2.x, V2.y, V2.z, step, NRM);
       // the player: a 0.4 m-radius column from the floor to head height
       let hitP = false;
       for (let i = 1; i <= 3 && !hitP; i++) {
-        const k = Math.min(wt, step) * i / 3, x = b.pos.x + b.dir.x * k, y = b.pos.y + b.dir.y * k, z = b.pos.z + b.dir.z * k;
+        const k = Math.min(wt, step) * i / 3, x = b.pos.x + V2.x * k, y = b.pos.y + V2.y * k, z = b.pos.z + V2.z * k;
         if (p.alive && Math.hypot(x - p.x, z - p.z) < 0.4 && y > p.y && y < p.y + 1.9) { hitP = true; b.pos.set(x, y, z); }
       }
-      if (hitP) { this.onHurt(BOLT.dmg, null); this.fx.sparks(b.pos, V1.set(-b.dir.x, 0.3, -b.dir.z), 10, 0xff5040, 3, 0.3); b.on = false; b.m.visible = false; continue; }
-      if (wt < step || b.t > BOLT.life) {
-        b.pos.addScaledVector(b.dir, wt); this.fx.sparks(b.pos, NRM, 12, 0xff5040, 3, 0.35); this.sound.boltHit(b.pos.x, b.pos.z);
+      if (hitP) {
+        this.onHurt(b.dmg, null); this.fx.sparks(b.pos, V1.set(-V2.x, 0.3, -V2.z), b.kind === 'glob' ? 18 : 10, b.color, 3, 0.3);
+        if (b.kind === 'glob') this.sound.globHit(b.pos.x, b.pos.z);
         b.on = false; b.m.visible = false; continue;
       }
-      b.pos.addScaledVector(b.dir, step); b.m.position.copy(b.pos); b.m.quaternion.copy(cam.quaternion);
-      b.m.rotation.z = b.t * 9;
+      if (wt < step || b.t > b.life) {
+        b.pos.addScaledVector(V2, wt); this.fx.sparks(b.pos, NRM, b.kind === 'glob' ? 16 : 12, b.color, 3, 0.35);
+        b.kind === 'glob' ? this.sound.globHit(b.pos.x, b.pos.z) : this.sound.boltHit(b.pos.x, b.pos.z);
+        b.on = false; b.m.visible = false; continue;
+      }
+      b.pos.addScaledVector(V2, step); b.vel.y -= b.g * dt;
+      b.m.position.copy(b.pos); b.m.quaternion.copy(cam.quaternion);
+      b.m.rotation.z = b.kind === 'bolt' ? b.t * 9 : Math.sin(b.t * 14) * 0.3;
     }
   }
 
@@ -277,6 +343,7 @@ export class Enemies {
         col = Math.round(rel / (Math.PI / 4)) % 8;
         if (e.type === 'glitch') row = e.state === 'attack' ? e.sh.index.attack[(e.anim * 2 | 0) % 2] : e.sh.index.walk[Math.floor(e.anim) % 4];
         else if (e.type === 'popup') row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'fire' ? e.sh.index.fire[0] : e.sh.index.idle[0];
+        else if (e.type === 'leak') row = e.state === 'attack' ? e.sh.index.attack[e.st > 0.22 ? 0 : 1] : e.state === 'spit' ? e.sh.index.spit[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
         else row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'leap' ? e.sh.index.leap[0] : e.state === 'strike' ? e.sh.index.strike[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
       }
       setFrame(m, 8, rows, col, row);
@@ -314,6 +381,11 @@ export class Enemies {
     } else if (e.type === 'popup') {
       this.fx.burst(c, e.y, 16, [0xc3c7cc, 0x2f8fb0, 0xdc2b2b, 0x23272e], 1.0); this.fx.sparks(c, UP, 28, 0xffd23a, 4, 0.5);
       this.sound.popDie(e.x, e.z);
+    } else if (e.type === 'leak') {
+      const n = Math.round(lerp(10, 26, e.k));
+      this.fx.burst(c, e.y, n, [0x4ccc68, 0x1d8434, 0xa6ffb5, 0x124a20, 0x1d4a2a], lerp(0.7, 1.4, e.k)); this.fx.sparks(c, UP, n * 2, 0x4ccc68, 4, 0.5);
+      if (e.k > 0.6) this.onShake(0.15);
+      this.sound.leakDie(e.x, e.z, e.k);
     } else {
       this.fx.burst(c, e.y, 26, [0x23272e, 0xdfe5ee, 0x5a1218, 0xdc2b2b], 1.5); this.fx.sparks(c, UP, 50, 0xff6040, 5, 0.6);
       this.fx.ring(e.x, e.y, e.z, 2.6); this.onShake(0.3); this.sound.crawlerDie(e.x, e.z);

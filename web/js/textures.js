@@ -250,6 +250,177 @@ const PAINT = {
     rect(g, 30, 8, 9, 12, P.w0); rect(g, 31, 10, 7, 1, P.k8); rect(g, 31, 13, 6, 1, P.k8);
     for (let a = 0; a < 6.28; a += 0.4) rect(g, 52 + Math.cos(a) * 4 | 0, 12 + Math.sin(a) * 4 | 0, 1, 1, P.b3);
     bevel(g, 0, 0, 64, 64, P.k10, P.k5);
+  },
+
+  // ---- Level 3: Cooling Plant
+  wallPlant(g) {                              // painted block wall of the plant rooms
+    rect(g, 0, 0, 64, 64, P.t3); noise(g, 0, 0, 64, 64, [P.t2, P.k8, P.t3], 0.35);
+    for (let r = 0; r < 8; r++) {
+      const y = r * 8, off = (r & 1) * 8;
+      rect(g, 0, y, 64, 1, P.t1); rect(g, 0, y + 1, 64, 1, P.k8);
+      for (let x = off; x < 80; x += 16) rect(g, x % 64, y, 1, 8, P.t1);
+    }
+    rect(g, 0, 60, 64, 4, P.k3); rect(g, 0, 60, 64, 1, P.k6);
+  },
+  wallFacade(g) {                             // precast concrete panels on the outside of the plant
+    rect(g, 0, 0, 64, 64, P.k6); noise(g, 0, 0, 64, 64, [P.k5, P.k7, P.k6], 0.5);
+    for (let i = 0; i < 9; i++) { const x = rnd() * 64 | 0, y = rnd() * 30 | 0, n = 10 + (rnd() * 26 | 0); for (let j = 0; j < n; j++) if (rnd() < 0.7) rect(g, x, y + j, 1, 1, P.k5); }
+    for (const x of [0, 32]) { rect(g, x, 0, 1, 64, P.k3); rect(g, x + 1, 0, 1, 64, P.k8); }
+    rect(g, 0, 0, 64, 1, P.k3); rect(g, 0, 1, 64, 1, P.k8);
+    rect(g, 0, 58, 64, 6, P.k4); noise(g, 0, 58, 64, 6, [P.k3, P.b2], 0.4);
+  },
+  wallLocker(g) {                             // lockers, 2 m tall, with plain wall above (one repeat = 2 m x 3.2 m)
+    rect(g, 0, 0, 64, 24, P.k9); noise(g, 0, 0, 64, 24, [P.k8, P.k10], 0.3);
+    for (const y of [0, 8, 16]) rect(g, 0, y, 64, 1, P.k7);
+    rect(g, 0, 23, 64, 1, P.k4);
+    for (let x = 0; x < 64; x += 16) {
+      rect(g, x, 24, 16, 40, P.s3); noise(g, x, 24, 16, 40, [P.s2, P.s4], 0.15); bevel(g, x, 24, 16, 37, P.s4, P.s1);
+      for (let i = 0; i < 4; i++) rect(g, x + 4, 27 + i * 2, 8, 1, P.s1);
+      rect(g, x + 12, 42, 2, 5, P.k10); rect(g, x + 5, 36, 6, 3, P.k11); rect(g, x + 6, 37, 4, 1, P.k5);
+    }
+    rect(g, 0, 61, 64, 3, P.k2);
+  },
+  wallPipes(g) {                              // the pipe gallery: supply and return lines on brackets
+    rect(g, 0, 0, 64, 64, P.k3); noise(g, 0, 0, 64, 64, [P.k2, P.k4], 0.35);
+    const pipe = (y, h, c0, c1, c2) => { rect(g, 0, y, 64, h, c1); rect(g, 0, y, 64, 1, c2); rect(g, 0, y + 1, 64, 1, c2); rect(g, 0, y + h - 2, 64, 2, c0); };
+    pipe(6, 11, P.c1, P.c2, P.c3); pipe(22, 9, P.b2, P.b4, P.b6); pipe(36, 5, P.k4, P.k7, P.k9); pipe(44, 4, P.y1, P.y2, P.y3);
+    for (const x of [6, 38]) { rect(g, x, 3, 4, 50, P.k5); rect(g, x, 3, 1, 50, P.k8); }
+    rect(g, 16, 9, 18, 5, P.w0); text(g, 'CHW-S', 16, 9, P.c1);
+    rect(g, 46, 24, 18, 5, P.w0); text(g, 'CHW-R', 46, 24, P.b2);
+    for (const x of [24, 56]) { rect(g, x, 5, 2, 13, P.k6); rect(g, x, 21, 2, 11, P.k6); }
+    rect(g, 0, 56, 64, 8, P.k2); rect(g, 0, 56, 64, 1, P.k5);
+  },
+  wallTile(g) {                               // white wall tile with a teal band (water treatment)
+    for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) {
+      rect(g, x, y, 8, 8, y === 32 ? P.t3 : pick([P.k11, P.k12, P.k11])); rect(g, x, y, 8, 1, P.k9); rect(g, x, y, 1, 8, P.k9);
+    }
+    noise(g, 0, 0, 64, 64, [P.k10], 0.05);
+    rect(g, 0, 58, 64, 6, P.k6); rect(g, 0, 58, 64, 1, P.k9);
+  },
+  doorYellow(g) {
+    PAINT.door(g);
+    rect(g, 0, 36, 64, 8, P.y3); rect(g, 0, 36, 64, 1, P.y4); rect(g, 0, 43, 64, 1, P.y1);
+    rect(g, 26, 12, 12, 16, P.k1); rect(g, 28, 14, 8, 6, P.y4); rect(g, 30, 22, 4, 4, P.y1);
+  },
+  floorSealed(g) {                            // sealed concrete slab, a joint on two edges
+    rect(g, 0, 0, 64, 64, P.k5); noise(g, 0, 0, 64, 64, [P.k4, P.t1, P.k5, P.k6], 0.6);
+    for (let i = 0; i < 4; i++) { const x = rnd() * 52 | 0, y = rnd() * 52 | 0; noise(g, x, y, 12, 8, [P.b2, P.k3], 0.35); }
+    rect(g, 0, 0, 64, 1, P.k3); rect(g, 0, 0, 1, 64, P.k3); rect(g, 0, 1, 64, 1, P.k6);
+  },
+  grate(g) {                                  // steel grating over a dark void
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (let y = 0; y < 64; y += 4) { rect(g, 0, y, 64, 1, P.k6); rect(g, 0, y + 1, 64, 1, P.k4); }
+    for (let x = 0; x < 64; x += 8) rect(g, x, 0, 1, 64, P.k7);
+    bevel(g, 0, 0, 64, 64, P.k8, P.k2);
+  },
+  truss(g) {                                  // catwalk and stair sides: kick plate, truss, base plate (one repeat = 2 m x 2.8 m)
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (const x0 of [0, 32]) {
+      g.fillStyle = P.k5;
+      for (let i = 0; i < 48; i++) { const t = i / 47; g.fillRect(x0 + 3 + (t * 26 | 0), 7 + i, 2, 1); g.fillRect(x0 + 29 - (t * 26 | 0), 7 + i, 2, 1); }
+      rect(g, x0, 6, 3, 52, P.k6); rect(g, x0, 6, 1, 52, P.k9);
+    }
+    rect(g, 0, 0, 64, 6, P.k6); rect(g, 0, 0, 64, 1, P.k9); hazard(g, 0, 2, 64, 3, 8);
+    rect(g, 0, 56, 64, 8, P.k5); bevel(g, 0, 56, 64, 8, P.k8, P.k2);
+  },
+  ceilTruss(g) {                              // the hall's roof deck: corrugated sheet and a steel beam (4 m repeat)
+    for (let x = 0; x < 64; x += 4) { rect(g, x, 0, 2, 64, P.k3); rect(g, x + 2, 0, 2, 64, P.k2); }
+    noise(g, 0, 0, 64, 64, [P.k1, P.k4], 0.12);
+    rect(g, 0, 28, 64, 8, P.k5); rect(g, 0, 28, 64, 1, P.k8); rect(g, 0, 35, 64, 1, P.k1);
+    for (let x = 2; x < 64; x += 16) rect(g, x, 30, 2, 4, P.y2);
+  },
+  chiller(g) {                                // chiller side: panels, a control screen, two gauges, skid (one repeat = 2 m x 2.6 m)
+    rect(g, 0, 0, 64, 64, P.s3); noise(g, 0, 0, 64, 64, [P.s2, P.s4], 0.2);
+    for (const x of [0, 32]) { bevel(g, x, 0, 32, 56, P.s4, P.s1); rivets(g, [[x + 3, 3], [x + 27, 3], [x + 3, 51], [x + 27, 51]], P.k10, P.s1); }
+    rect(g, 6, 12, 20, 12, P.k1); bevel(g, 6, 12, 20, 12, P.k6, P.k0); rect(g, 8, 14, 16, 4, P.g2); text(g, '44', 9, 14, P.g5); rect(g, 8, 20, 3, 2, P.g4); rect(g, 13, 20, 3, 2, P.y4);
+    text(g, 'CH', 9, 30, P.s1, 2);
+    for (const cx of [42, 54]) {
+      rect(g, cx - 4, 10, 9, 9, P.k2); rect(g, cx - 3, 11, 7, 7, P.w0); rect(g, cx, 12, 1, 3, P.r4); rect(g, cx + 1, 14, 2, 1, P.r4);
+    }
+    for (let y = 26; y < 52; y += 3) rect(g, 38, y, 22, 1, P.s1);
+    rect(g, 0, 56, 64, 8, P.k2); hazard(g, 0, 58, 64, 3, 8); rect(g, 0, 56, 64, 1, P.k5);
+  },
+  chillerTop(g) {                             // seen from the catwalk: one fan per 2 m
+    rect(g, 0, 0, 64, 64, P.s2); noise(g, 0, 0, 64, 64, [P.s1, P.s3], 0.25); bevel(g, 0, 0, 64, 64, P.s4, P.s1);
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
+      const dx = i - 32, dy = j - 32, d = Math.hypot(dx, dy);
+      if (d < 22) { const a = Math.atan2(dy, dx); g.fillStyle = d < 5 ? P.k7 : (Math.sin(a * 5 + d * 0.12) > 0.3 ? P.k6 : P.k1); g.fillRect(i, j, 1, 1); }
+      else if (d < 25) { g.fillStyle = P.k5; g.fillRect(i, j, 1, 1); }
+    }
+    for (let k = -20; k <= 20; k += 5) { rect(g, 32 + k, 10, 1, 44, P.k4); }
+  },
+  pipeRack(g) {                               // a run of pipes on supports, seen from the side (one repeat = 2 m x 1.1 m)
+    rect(g, 0, 0, 64, 64, P.k1);
+    const band = (y, h, c0, c1, c2) => { rect(g, 0, y, 64, h, c1); rect(g, 0, y, 64, 2, c2); rect(g, 0, y + h - 3, 64, 3, c0); };
+    band(4, 16, P.c1, P.c2, P.c3); band(24, 14, P.b2, P.b4, P.b6); band(42, 10, P.k4, P.k7, P.k9);
+    for (const x of [4, 36]) { rect(g, x, 0, 5, 64, P.k5); rect(g, x, 0, 1, 64, P.k8); }
+    rect(g, 0, 56, 64, 8, P.k4);
+  },
+  pipeTop(g) {                                // the same pipes from above
+    rect(g, 0, 0, 64, 64, P.k1);
+    for (const [y, h, c0, c1, c2] of [[2, 14, P.c1, P.c2, P.c3], [20, 12, P.b2, P.b4, P.b6], [36, 10, P.k4, P.k7, P.k9], [50, 10, P.c1, P.c2, P.c3]]) {
+      rect(g, 0, y, 64, h, c1); rect(g, 0, y + (h >> 1) - 1, 64, 2, c2); rect(g, 0, y, 64, 1, c0); rect(g, 0, y + h - 1, 64, 1, c0);
+    }
+    for (const x of [4, 36]) rect(g, x, 0, 5, 64, P.k5);
+  },
+  coolant(g) {                                // hot glycol: glows, ripples across the flow (it flows along u), scrolls
+    rect(g, 0, 0, 64, 64, P.g3); noise(g, 0, 0, 64, 64, [P.g2, P.g3], 0.18);
+    for (let i = 0; i < 34; i++) { const x = rnd() * 64 | 0, y = rnd() * 58 | 0, h = 3 + (rnd() * 5 | 0); rect(g, x, y, 1, h, P.g4); if (rnd() < 0.35) rect(g, x, y + 1, 1, h - 2, P.g5); }
+    for (let i = 0; i < 6; i++) { const x = rnd() * 62 | 0, y = rnd() * 62 | 0; rect(g, x, y, 2, 1, P.g2); }
+  },
+  water(g) {                                  // the towers' cold-water basin
+    rect(g, 0, 0, 64, 64, P.c1); noise(g, 0, 0, 64, 64, [P.s1, P.k2, P.c1, P.t1], 0.45);
+    for (let i = 0; i < 22; i++) { const x = rnd() * 64 | 0, y = rnd() * 58 | 0; rect(g, x, y, 1, 2 + (rnd() * 5 | 0), rnd() < 0.3 ? P.b6 : P.c2); }
+  },
+  pump(g) {                                   // pump side: motor with fins, coupling guard, red volute (one repeat = 1 m x 1.2 m)
+    rect(g, 0, 0, 64, 64, P.k2);
+    rect(g, 2, 8, 30, 46, P.k6); for (let y = 10; y < 52; y += 3) rect(g, 2, y, 30, 1, P.k4); bevel(g, 2, 8, 30, 46, P.k8, P.k3);
+    rect(g, 32, 20, 8, 24, P.y3); for (let y = 21; y < 44; y += 3) rect(g, 32, y, 8, 1, P.y1);
+    rect(g, 40, 10, 22, 42, P.r3); rect(g, 40, 10, 22, 2, P.r5); rect(g, 40, 50, 22, 2, P.r1); rect(g, 47, 4, 8, 6, P.k7);
+    rect(g, 46, 24, 10, 10, P.r2); rect(g, 48, 26, 6, 6, P.k8);
+    rect(g, 0, 56, 64, 8, P.k3); rect(g, 0, 56, 64, 1, P.k6);
+  },
+  pumpTop(g) {
+    rect(g, 0, 0, 64, 64, P.k3); noise(g, 0, 0, 64, 64, [P.k2, P.k4], 0.3);
+    rect(g, 4, 8, 26, 48, P.k6); for (let x = 6; x < 30; x += 3) rect(g, x, 8, 1, 48, P.k4);
+    for (let j = 0; j < 64; j++) for (let i = 34; i < 64; i++) { const d = Math.hypot(i - 48, j - 32); if (d < 13) { g.fillStyle = d < 4 ? P.k8 : d < 11 ? P.r3 : P.r1; g.fillRect(i, j, 1, 1); } }
+  },
+  floorYard(g) {                              // old asphalt and gravel
+    rect(g, 0, 0, 64, 64, P.k4); noise(g, 0, 0, 64, 64, [P.k3, P.k5, P.k4, P.k3, P.b2], 0.75);
+    for (let i = 0; i < 30; i++) rect(g, rnd() * 64 | 0, rnd() * 64 | 0, 1, 1, P.k7);
+    let x = 8, y = 0; g.fillStyle = P.k2; for (let i = 0; i < 70; i++) { g.fillRect(x & 63, y & 63, 1, 1); y++; x += rnd() < 0.5 ? -1 : 1; }
+  },
+  skyNight(g) {                               // night sky: drawn at full brightness, no fog (8 m repeat)
+    rect(g, 0, 0, 64, 64, P.s1); noise(g, 0, 0, 64, 64, [P.k1, P.k2, P.s1], 0.7);
+    for (let i = 0; i < 26; i++) rect(g, rnd() * 64 | 0, rnd() * 64 | 0, 1, 1, pick([P.k8, P.k10, P.w0, P.k9, P.c3]));
+    for (let i = 0; i < 3; i++) { const x = rnd() * 60 | 0, y = rnd() * 60 | 0; rect(g, x, y, 1, 1, P.w1); rect(g, x - 1, y, 3, 1, P.k9); rect(g, x, y - 1, 1, 3, P.k9); rect(g, x, y, 1, 1, P.w1); }
+  },
+  towerTop(g) { rect(g, 0, 0, 64, 64, P.k4); noise(g, 0, 0, 64, 64, [P.k3, P.k5], 0.4); bevel(g, 0, 0, 64, 64, P.k7, P.k2); },
+  louver(g) {                                 // cooling-tower louvers: slanted slats in a frame
+    rect(g, 0, 0, 64, 64, P.k2);
+    for (let y = 0; y < 64; y += 6) { rect(g, 0, y, 64, 3, P.k7); rect(g, 0, y, 64, 1, P.k9); rect(g, 0, y + 3, 64, 1, P.k4); }
+    for (const x of [0, 32]) { rect(g, x, 0, 3, 64, P.k6); rect(g, x, 0, 1, 64, P.k9); }
+    noise(g, 0, 0, 64, 64, [P.t1, P.k5], 0.06);
+  },
+  tank(g) {                                   // treatment tank: fibreglass shell, ladder, label, sight gauge (one repeat = 2 m x 2.4 m)
+    rect(g, 0, 0, 64, 64, P.k11); noise(g, 0, 0, 64, 64, [P.k12, P.k10], 0.12);
+    for (const x of [0, 32]) { rect(g, x, 0, 1, 64, P.k8); }
+    rect(g, 0, 18, 64, 9, P.y3); rect(g, 0, 18, 64, 1, P.y4); rect(g, 0, 26, 64, 1, P.y1); text(g, 'GLYCOL', 4, 20, P.k1); text(g, 'TANK', 38, 20, P.k1);
+    rect(g, 44, 32, 3, 22, P.k6); rect(g, 45, 34, 1, 18, P.g3);
+    for (const x of [22, 29]) rect(g, x, 0, 2, 64, P.k6);
+    for (let y = 2; y < 64; y += 6) rect(g, 22, y, 9, 1, P.k7);
+    rect(g, 0, 60, 64, 4, P.k6);
+  },
+  tankTop(g) {
+    rect(g, 0, 0, 64, 64, P.k10); noise(g, 0, 0, 64, 64, [P.k9, P.k11], 0.3);
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const d = Math.hypot(i - 32, j - 32); if (d < 12 && d > 9) { g.fillStyle = P.k6; g.fillRect(i, j, 1, 1); } else if (d <= 9) { g.fillStyle = P.k8; g.fillRect(i, j, 1, 1); } }
+    rect(g, 28, 30, 8, 3, P.k5);
+  },
+  benchTop(g) { rect(g, 0, 0, 64, 64, P.b5); for (let y = 0; y < 64; y += 8) { rect(g, 0, y, 64, 1, P.b2); rect(g, 0, y + 1, 64, 1, P.b7); } noise(g, 0, 0, 64, 64, [P.b4, P.b6], 0.25); },
+  bench(g) {                                  // locker-room bench, 0.45 m: plank and steel legs
+    rect(g, 0, 0, 64, 64, P.k1);
+    rect(g, 0, 0, 64, 18, P.b5); rect(g, 0, 0, 64, 2, P.b7); rect(g, 0, 17, 64, 1, P.b2); noise(g, 0, 2, 64, 15, [P.b4, P.b6], 0.25);
+    for (const x of [4, 56]) { rect(g, x, 18, 4, 46, P.k6); rect(g, x, 18, 1, 46, P.k9); }
   }
 };
 
@@ -270,6 +441,9 @@ export function makeTextures() {
 }
 // metres per texture repeat [u, v]; v measured from the bottom of the face for these
 export const TEX_SCALE = { crate: [1, 1], crateTop: [1, 1], dockEdge: [2, 1.2], stepEdge: [2, 0.3], door: [2, 0], doorRed: [2, 0], truck: [4, 3.2], truckTop: [4, 4], floorDock: [4, 4],
-  rackFront: [2, 1.6], serverBox: [1, 0.4], boxTop: [1, 1], battery: [1, 1.8], cabTop: [1, 1], desk: [2, 0.9], deskTop: [2, 2], doorBlue: [2, 0], wallScreen: [2, 3.4], ceilGrid: [4, 4] };
+  rackFront: [2, 1.6], serverBox: [1, 0.4], boxTop: [1, 1], battery: [1, 1.8], cabTop: [1, 1], desk: [2, 0.9], deskTop: [2, 2], doorBlue: [2, 0], wallScreen: [2, 3.4], ceilGrid: [4, 4],
+  wallLocker: [2, 3.2], doorYellow: [2, 0], truss: [2, 2.8], ceilTruss: [4, 4], chiller: [2, 2.6], pipeRack: [2, 1.1], pump: [1, 1.2], pumpTop: [2, 2],
+  skyNight: [8, 8], tank: [2, 2.4], bench: [2, 0.45], floorYard: [3, 3] };
 export const BOTTOM_ANCHORED = new Set(['crate', 'dockEdge', 'stepEdge', 'truck', 'door', 'doorRed', 'wallExit', 'wallOffice', 'wallSteel', 'wallRack',
-  'wallPanel', 'rackFront', 'serverBox', 'battery', 'desk', 'doorBlue', 'wallScreen', 'wallTape']);
+  'wallPanel', 'rackFront', 'serverBox', 'battery', 'desk', 'doorBlue', 'wallScreen', 'wallTape',
+  'wallPlant', 'wallFacade', 'wallLocker', 'wallPipes', 'wallTile', 'doorYellow', 'truss', 'chiller', 'pipeRack', 'pump', 'tank', 'bench']);

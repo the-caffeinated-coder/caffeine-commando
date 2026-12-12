@@ -97,5 +97,18 @@ Object.assign(Sound.prototype, {
   popDie(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 3500, 1200, 0.8, 0.3, 0.45, o); [784, 622, 494, 392].forEach((f, i) => this._osc('square', f, f * 0.98, 0.09, 0.06, o, 0.04 + i * 0.08)); },
   boltHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 1800, 400, 1.2, 0.16, 0.3, o); }
 });
+// ---- Level 3: the Memory Leak and hot coolant
+Object.assign(Sound.prototype, {
+  leakAlert(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 70, 150, 0.45, 0.35, o); this._noise('lowpass', 250, 700, 3, 0.45, 0.35, o); this._osc('sine', 150, 90, 0.25, 0.2, o, 0.3); },
+  leakSpit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 90, 280, 0.3, 0.3, o); this._noise('lowpass', 300, 1300, 2, 0.3, 0.35, o); },
+  leakHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('lowpass', 900, 140, 1, 0.28, 0.7, o); this._osc('sine', 110, 40, 0.26, 0.55, o); },
+  globHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 1200, 280, 1.2, 0.2, 0.45, o); this._osc('sine', 320, 90, 0.13, 0.18, o); },
+  leakDie(x, z, k = 0) {
+    if (!this.ready) return; const o = this._out(x, z);
+    this._noise('lowpass', 1600, 100, 0.8, 0.5 + 0.3 * k, 0.75, o); this._osc('sine', 120, 35, 0.5, 0.45, o);
+    [392, 330, 262, 196].forEach((f, i) => this._osc('sine', f, f * 0.7, 0.1, 0.12, o, 0.08 + i * 0.09));
+  },
+  sizzle() { if (!this.ready) return; const o = this._out(); this._noise('highpass', 5200, 3000, 0.7, 0.28, 0.28, o); this._noise('bandpass', 2200, 1100, 2, 0.22, 0.18, o); }
+});
 const _alert = Sound.prototype.alert;
-Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } _alert.call(this, x, z, kind); };
+Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } if (kind === 'leak') { this.leakAlert(x, z); return; } _alert.call(this, x, z, kind); };

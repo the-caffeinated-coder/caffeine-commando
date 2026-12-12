@@ -13,8 +13,9 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import LEVEL1 from './levels/level1.js';
 import LEVEL2 from './levels/level2.js';
+import LEVEL3 from './levels/level3.js';
 
-const LEVELS = [LEVEL1, LEVEL2];
+const LEVELS = [LEVEL1, LEVEL2, LEVEL3];
 const DIFFS = [
   { id: 0, name: 'DECAF', note: 'Fewer bugs. A gentle start.' },
   { id: 1, name: 'REGULAR', note: 'The way it is meant to be brewed.' },
@@ -40,6 +41,7 @@ function boot() {
 
   let state = 'title', level = null, enemies = null, things = null, levelIndex = 0, diff = 1, levelTime = 0, deadAt = 0, paintPaused = false, attract = true;
   let levelKit = null, pickDiff = 1;            // levelKit: what you carried into this level (health, weapons, ammo); restarts go back to it
+  let hazT = 0.2, hazWarned = false;            // hot coolant: time to the next tick, and whether the warning has shown
   const cam = gfx.camera;
 
   function loadLevel(i, d, isAttract) {
@@ -63,7 +65,7 @@ function boot() {
     player.reset(level.start, level.at(level.start.x, level.start.z).floor, false);
     player.onNoise = () => enemies.noise(player.x, player.z);
     player.onDie = die;
-    levelTime = 0; hud.clearMessages();
+    levelTime = 0; hazT = 0.2; hazWarned = false; hud.clearMessages();
   }
 
   // ---- menus
@@ -184,6 +186,9 @@ function boot() {
       level.checkTriggers(player);
       enemies.update(dt, player);
       things.update(dt, t, player, cam, player.flash * 0.4);
+      const hz = player.alive ? level.hazard(player) : 0;     // standing in hot coolant: a tick of damage every half second
+      if (hz) { hazT -= dt; if (hazT <= 0) { hazT = 0.5; player.hurt(hz); sound.sizzle(); if (!hazWarned) { hazWarned = true; hud.message('HOT COOLANT!'); } } }
+      else hazT = 0.2;
     } else if (state === 'title' || state === 'end') {
       const a = t * 0.08;                                    // slow pan across the dock for the title screen
       cam.position.set(22 + Math.sin(a) * 9, 3.2 + Math.sin(a * 0.7) * 0.4, 21.5); cam.rotation.set(-0.05, 0.25 + Math.sin(a) * 0.5, 0); cam.updateMatrixWorld();
@@ -193,7 +198,7 @@ function boot() {
       player.camY += (player.y + 0.35 - player.camY) * Math.min(1, dt * 3);
       cam.position.y = player.camY; cam.rotation.z += (0.5 - cam.rotation.z) * Math.min(1, dt * 3); cam.updateMatrixWorld();
     }
-    if (state !== 'pause') { level.updateDoors(state === 'play' ? 0 : dt, null); fx.update(dt); }
+    if (state !== 'pause') { level.updateDoors(state === 'play' ? 0 : dt, null); fx.update(dt); level.animate(dt); }
     const f = player.flash * 0.35; level.setFlash(f); enemies.flash = f; gfx.post.uniforms.flash.value = player.flash * 0.06;
   }
   let last = performance.now(), fpsN = 0, fpsT = last;

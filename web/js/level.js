@@ -7,12 +7,16 @@ import { TEX_SCALE, BOTTOM_ANCHORED } from './textures.js';
 export const STEP = 0.45;                 // highest ledge you can walk up
 const WALL = 0, FLOOR = 1, DOOR = 2;
 const WALLCELL = { k: WALL, tex: 'wallSteel', floor: 0, ceil: 0 };
-// doors: D opens on approach; R / U need the red / blue badge; S is a secret you push; A / a open from a trigger.
+// doors: D opens on approach; R / U / Y need the red / blue / yellow badge; S is a secret you push; A / a open from a trigger.
 // A level can retexture any type with def.doorTex (e.g. an ambush door that matches its wall).
-const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice' };
-const BADGE = { R: 'red', U: 'blue' };
+// A level's own walls and zones win over these letters (Level 2 uses Y as a wall).
+const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', Y: 'doorYellow', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice' };
+const BADGE = { R: 'red', U: 'blue', Y: 'yellow' };
 // thing letters -> [enemy type, lowest difficulty it appears on]  (0 decaf, 1 regular, 2 espresso)
-const SPAWN = { g: ['glitch', 0], G: ['glitch', 1], q: ['glitch', 2], w: ['crawler', 0], W: ['crawler', 1], X: ['crawler', 2], o: ['popup', 0], O: ['popup', 1], Q: ['popup', 2] };
+const SPAWN = { g: ['glitch', 0], G: ['glitch', 1], q: ['glitch', 2], w: ['crawler', 0], W: ['crawler', 1], X: ['crawler', 2], o: ['popup', 0], O: ['popup', 1], Q: ['popup', 2],
+  l: ['leak', 0], L: ['leak', 1], J: ['leak', 2] };
+// liquids that flow: texture -> metres of scroll per second along x (both Level 3 channels run east-west)
+const FLOW = { coolant: 0.3, water: 0.08 };
 const AMB_TINT = [0.82, 0.9, 1.0];
 const SIDES = [                            // [dx, dz, BL(x,z), BR(x,z), u axis sign]
   [0, -1, [0, 0], [1, 0]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]], [1, 0, [1, 0], [1, 1]]
@@ -142,11 +146,12 @@ export class Level {
   _build() {
     const B = {}, lit = [0, 0, 0];
     const bucket = k => B[k] || (B[k] = { pos: [], uv: [], col: [], idx: [] });
-    const quad = (key, v, uvs, inward) => {             // v: 4 verts [x,y,z], CCW seen from the front
+    const quad = (key, v, uvs, inward, fixed) => {      // v: 4 verts [x,y,z], CCW seen from the front; fixed: a set light level
       const b = bucket(key), base = b.pos.length / 3;
       for (let i = 0; i < 4; i++) {
         const [x, y, z] = v[i];
         b.pos.push(x, y, z); b.uv.push(uvs[i][0], uvs[i][1]);
+        if (fixed) { b.col.push(fixed, fixed, fixed); continue; }
         this.light(x + inward[0], y + inward[1], z + inward[2], lit); b.col.push(lit[0], lit[1], lit[2]);
       }
       b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -171,9 +176,9 @@ export class Level {
       const fs = scale(zn.ftex)[0], cs = scale(zn.ctex)[0];
       const cin = [0.5 - 0.03, 0, 0.5 - 0.03];
       quad(zn.ftex, [[x, f, z], [x, f, z + 1], [x + 1, f, z + 1], [x + 1, f, z]],
-        [[x / fs, -z / fs], [x / fs, -(z + 1) / fs], [(x + 1) / fs, -(z + 1) / fs], [(x + 1) / fs, -z / fs]], [0.02, 0.05, 0.02]);
+        [[x / fs, -z / fs], [x / fs, -(z + 1) / fs], [(x + 1) / fs, -(z + 1) / fs], [(x + 1) / fs, -z / fs]], [0.02, 0.05, 0.02], c.k === FLOOR && zn.glow);
       quad(zn.ctex, [[x, ce, z], [x + 1, ce, z], [x + 1, ce, z + 1], [x, ce, z + 1]],
-        [[x / cs, z / cs], [(x + 1) / cs, z / cs], [(x + 1) / cs, (z + 1) / cs], [x / cs, (z + 1) / cs]], [0.02, -0.05, 0.02]);
+        [[x / cs, z / cs], [(x + 1) / cs, z / cs], [(x + 1) / cs, (z + 1) / cs], [x / cs, (z + 1) / cs]], [0.02, -0.05, 0.02], zn.sky ? 1 : 0);
       for (let s = 0; s < 4; s++) {
         const [dx, dz] = SIDES[s], n = this.cell(x + dx, z + dz);
         if (n.k === WALL) wall(c.k === DOOR ? 'track' : n.tex, c, s, f, ce);
@@ -189,8 +194,9 @@ export class Level {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.idx);
-      const m = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true });
+      const m = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true, fog: key !== 'skyNight' });
       this.materials.push(m); this.group.add(new THREE.Mesh(g, m));
+      if (FLOW[key]) (this.flows || (this.flows = [])).push([this.tex[key], FLOW[key] / (TEX_SCALE[key] || [2])[0]]);
     }
     this._buildDoors();
     this._buildFixtures();
@@ -232,6 +238,13 @@ export class Level {
     }
   }
   setFlash(k) { for (const m of this.materials) m.color.setScalar(1 + k); }
+  // flowing liquids scroll their texture (the textures are shared, so only liquids may do this)
+  animate(dt) { if (this.flows) for (const [t, v] of this.flows) t.offset.x = (t.offset.x - v * dt) % 1; }
+  // damage per tick for standing in a hurt zone (hot coolant), by difficulty; 0 if none
+  hazard(e) {
+    const c = this.at(e.x, e.z);
+    return c.k === FLOOR && c.zone.hurt && e.y < c.floor + 0.05 ? c.zone.hurt[this.diff] : 0;
+  }
 
   // ---------------------------------------------------------------- things
   _things() {

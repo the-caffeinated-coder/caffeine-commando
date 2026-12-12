@@ -33,6 +33,13 @@ export function makeMaterials() {
     ePaper: new THREE.MeshBasicMaterial({ color: glow(0xf2efe6, 1.0) }),
     eScreen: new THREE.MeshBasicMaterial({ color: glow(0x2a9a48, 1.0) }),
     grounds: new THREE.MeshStandardMaterial({ color: 0x2e1a0d, roughness: 0.95, metalness: 0 }),
-    foil: new THREE.MeshStandardMaterial({ color: 0xb9c0c8, roughness: 0.3, metalness: 0.9 })
+    foil: new THREE.MeshStandardMaterial({ color: 0xb9c0c8, roughness: 0.3, metalness: 0.9 }),
+    // Level 3
+    ooze: new THREE.MeshStandardMaterial({ color: 0x3fbf5a, roughness: 0.14, metalness: 0.05, emissive: 0x0b3a14 }),
+    oozeDark: new THREE.MeshStandardMaterial({ color: 0x1d6a2e, roughness: 0.25, metalness: 0.05 }),
+    pcb: new THREE.MeshStandardMaterial({ color: 0x2f6aa8, roughness: 0.45, metalness: 0.1 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xe0b040, roughness: 0.25, metalness: 1 }),
+    drum: new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.45, metalness: 0.3 }),
+    eYellow: new THREE.MeshBasicMaterial({ color: glow(0xffe04a, 1.4) })
   };
 }

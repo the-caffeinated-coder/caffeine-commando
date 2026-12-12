@@ -168,6 +168,46 @@ export function posePopup(r, anim, f) {
   }
 }
 
+// ------------------------------------------------------------------ Memory Leak: a heap of ooze with RAM sticks in it
+// The game scales the sprite as it grows; this is its size at the middle of that range (~0.85 m across).
+const lerp = (a, b, t) => a + (b - a) * t;
+export function leakRig(M) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const puddle = mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.03, 28), M.oozeDark, root); puddle.position.y = 0.015;
+  const b = new Baker();
+  b.add(new THREE.SphereGeometry(0.42, 28, 18), 'o', xf(0, 0.3, 0, 0, 1.0, 0.78, 1.05));
+  for (const [x, y, z, r] of [[0.3, 0.14, 0.18, 0.17], [-0.32, 0.13, 0.1, 0.19], [0.18, 0.12, -0.3, 0.16], [-0.2, 0.12, -0.28, 0.15], [0.0, 0.6, -0.05, 0.2]])
+    b.add(new THREE.SphereGeometry(r, 16, 10), 'o', xf(x, y, z));
+  mesh(b.geometries().get('o'), M.ooze, body);
+  const stick = () => {
+    const s = new THREE.Group(); mesh(new THREE.BoxGeometry(0.46, 0.13, 0.02), M.pcb, s);
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) mesh(new THREE.BoxGeometry(0.075, 0.07, 0.012), M.graphite, s).position.set(-0.16 + i * 0.105, 0.012, sd * 0.016);
+    mesh(new THREE.BoxGeometry(0.42, 0.024, 0.024), M.gold, s).position.y = -0.065; return s;
+  };
+  const sticks = [[-0.17, 0.74, 0.06, 0.25, 0.25, 0.95], [0.21, 0.76, -0.06, -0.2, 0.9, -0.8], [0.0, 0.84, -0.17, 0.45, -0.4, 0.15], [0.34, 0.46, 0.25, -0.1, -0.7, -1.2], [-0.37, 0.43, -0.1, 0.2, 1.3, 1.05]]
+    .map(([x, y, z, rx, ry, rz]) => { const s = stick(); s.userData.base = { x, y, z, rx, ry, rz }; root.add(s); return s; });
+  const eyes = [-1, 1].map(sd => { const e = mesh(new THREE.SphereGeometry(0.055, 12, 10), M.eYellow, body); e.position.set(sd * 0.12, 0.44, 0.36); return e; });
+  const mouth = mesh(new THREE.SphereGeometry(0.1, 14, 10), M.rubber, body); mouth.position.set(0, 0.27, 0.37);
+  const glob = mesh(new THREE.SphereGeometry(0.09, 12, 10), M.ooze, body); glob.position.set(0, 0.3, 0.5);
+  return { root, body, puddle, sticks, eyes, mouth, glob };
+}
+export function poseLeak(r, anim, f) {
+  let sy = 1, sxz = 1, lean = 0, fwd = 0, pud = 1, die = 0;
+  r.mouth.scale.set(1.4, 0.35, 0.5); r.glob.visible = false;
+  if (anim === 'walk') { const q = Math.sin(f * Math.PI / 2); sxz = 1 + 0.07 * q; sy = 1 - 0.09 * q; fwd = 0.03 * Math.cos(f * Math.PI / 2); pud = 1 + 0.05 * q; }
+  else if (anim === 'attack' && f === 0) { sxz = 0.88; sy = 1.22; lean = -0.18; r.mouth.scale.set(1.5, 1.1, 0.6); }
+  else if (anim === 'attack') { sxz = 1.2; sy = 0.72; lean = 0.22; fwd = 0.12; pud = 1.12; r.mouth.scale.set(1.6, 0.5, 0.6); }
+  else if (anim === 'spit') { sxz = 0.95; sy = 1.08; lean = -0.08; r.mouth.scale.set(1.3, 1.3, 0.6); r.glob.visible = true; }
+  else if (anim === 'die') { die = (f + 1) / 4; sxz = 1 + 0.4 * die; sy = Math.max(0.08, 1 - 0.9 * die); pud = 1 + 0.3 * die; }
+  r.body.position.set(0, 0, fwd); r.body.rotation.set(lean, 0, 0); r.body.scale.set(sxz, sy, sxz); r.puddle.scale.set(pud, 1, pud);
+  for (const e of r.eyes) e.scale.setScalar(Math.max(0.01, 1 - die));
+  r.sticks.forEach((s, i) => {                  // the sticks ride the heap, then slump into the puddle
+    const b = s.userData.base;
+    s.position.set(b.x * sxz * (1 + 0.4 * die), lerp(b.y * sy, 0.05 + i * 0.012, die), b.z * sxz * (1 + 0.4 * die) + fwd);
+    s.rotation.set(lerp(b.rx + lean, Math.PI / 2, die), b.ry, b.rz * (1 - die));
+  });
+}
+
 // ------------------------------------------------------------------ first-person weapons (camera at origin looking -z)
 function flashStar(M) {
   const g = new THREE.Group();
@@ -339,6 +379,23 @@ export function pickupModels(M) {
   {   // Z: The Grinder lying on the floor
     const gr = grinderModel(M, false); gr.gun.position.set(0.34, 0.12, 0); gr.gun.rotation.set(0, Math.PI / 2, 0); gr.gun.scale.setScalar(2.1);
     out.Z = { g: gr.root, size: 1.35 };
+  }
+  {   // y: yellow access badge
+    const g = new THREE.Group();
+    const card = mesh(new RoundedBoxGeometry(0.16, 0.22, 0.012, 2, 0.01), M.plastic, g); card.position.y = 0.16;
+    mesh(new THREE.BoxGeometry(0.162, 0.06, 0.014), M.eYellow, card).position.y = 0.05;
+    mesh(new THREE.BoxGeometry(0.06, 0.05, 0.014), M.graphite, card).position.set(-0.03, -0.04, 0);
+    mesh(new THREE.TorusGeometry(0.02, 0.005, 6, 12), M.chrome, g).position.y = 0.29;
+    out.y = { g, size: 0.42 };
+  }
+  {   // d: chemical drum (decoration, solid)
+    const g = new THREE.Group();
+    mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 22), M.drum, g).position.y = 0.44;
+    for (const y of [0.24, 0.64]) { const h = mesh(new THREE.TorusGeometry(0.292, 0.016, 6, 26), M.steel, g); h.rotation.x = Math.PI / 2; h.position.y = y; }
+    mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 22), M.steel, g).position.y = 0.89;
+    const tag = mesh(new THREE.BoxGeometry(0.2, 0.2, 0.01), M.cream, g); tag.position.set(0, 0.46, 0.288);
+    const dia = mesh(new THREE.BoxGeometry(0.11, 0.11, 0.012), M.graphite, tag); dia.rotation.z = Math.PI / 4;
+    out.d = { g, size: 1.2 };
   }
   {   // M: desk monitor (decoration)
     const g = new THREE.Group();
