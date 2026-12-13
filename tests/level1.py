@@ -38,10 +38,10 @@ with sync_playwright() as pw:
     page.click('text=NEW GAME'); page.wait_for_timeout(200)
     page.screenshot(path=f'{out}/02-difficulty.png')
     page.click('text=REGULAR'); page.wait_for_timeout(500)
-    check('Regular starts with 23 bugs', js(page, 'c.state') == 'play' and js(page, 'c.enemies.total') == 23, js(page, 'c.enemies.total'))
+    check('Regular starts with 19 bugs (thinned 12-12)', js(page, 'c.state') == 'play' and js(page, 'c.enemies.total') == 19, js(page, 'c.enemies.total'))
     page.screenshot(path=f'{out}/03-start.png')
     start(page, 0); d0 = js(page, 'c.enemies.total'); start(page, 2); d2 = js(page, 'c.enemies.total'); start(page, 1)
-    check('Decaf 15, Espresso 27', d0 == 15 and d2 == 27, f'{d0} / {d2}')
+    check('Decaf 12, Espresso 22', d0 == 12 and d2 == 22, f'{d0} / {d2}')
     js(page, 'c.freeze(true)')
     # movement, walls, the start door
     z0 = js(page, 'c.player.z'); hold(page, 'KeyW', 0.5)

@@ -32,11 +32,11 @@ Doors open as you walk up to them. Coloured doors need the matching access badge
 
 ## Level 1: Loading Dock
 
-23 bugs on Regular (15 on Decaf, 27 on Espresso), a red access badge, the French Press, one ambush, one secret, and the exit lift. The score screen shows kills, secrets and time against par (3:00).
+19 bugs on Regular (12 on Decaf, 22 on Espresso), a red access badge, the French Press, one ambush, one secret, and the exit lift. The score screen shows kills, secrets and time against par (3:00).
 
 ## Level 2: Server Hall
 
-A raised-floor server hall with rows of racks, a UPS room, a tape library, and the network operations centre. 40 bugs on Regular (26 on Decaf, 55 on Espresso), including the new **Pop-up**: an error dialog that hides under a floor hatch, rises, flashes its title bar red and fires a bolt you can sidestep. It can only be hit while it's up. The level also brings **The Grinder** (slot 3, about ten rounds a second, runs on grounds), a blue access badge, two ambushes, two secrets and a 4:00 par.
+A raised-floor server hall with rows of racks, a UPS room, a tape library, and the network operations centre. 33 bugs on Regular (21 on Decaf, 45 on Espresso), including the new **Pop-up**: an error dialog that hides under a floor hatch, rises, flashes its title bar red and fires a bolt you can sidestep. It can only be hit while it's up. The level also brings **The Grinder** (slot 3, about ten rounds a second, runs on grounds), a blue access badge, two ambushes, two secrets and a 4:00 par.
 
 Health, weapons and ammo carry over from level to level; restarting a level puts back what you brought into it. Once you've reached a later level, the menu offers it as a starting point (with the Single Shot).
 

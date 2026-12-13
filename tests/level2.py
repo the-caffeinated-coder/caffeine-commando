@@ -54,7 +54,7 @@ with sync_playwright() as pw:
     page = b.new_page(viewport={'width': 1280, 'height': 720}); errs = watch(page)
     page.goto(URL); page.wait_for_function('() => window.__cc', timeout=90000); page.wait_for_timeout(1200)
     start(page, 0); d0 = js(page, 'c.enemies.total'); start(page, 2); d2 = js(page, 'c.enemies.total'); start(page, 1); d1 = js(page, 'c.enemies.total')
-    check('bug counts: Decaf 26, Regular 40, Espresso 55', (d0, d1, d2) == (26, 40, 55), f'{d0} / {d1} / {d2}')
+    check('bug counts: Decaf 21, Regular 33, Espresso 45 (thinned 12-12)', (d0, d1, d2) == (21, 33, 45), f'{d0} / {d1} / {d2}')
     check('level 2 is the Server Hall', js(page, 'c.level.def.name') == 'SERVER HALL')
     page.screenshot(path=f'{out}/01-arrival.png')
     # key logic: what the player can reach with which doors open
