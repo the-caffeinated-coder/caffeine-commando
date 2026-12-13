@@ -56,9 +56,9 @@ with sync_playwright() as pw:
     page = b.new_page(viewport={'width': 1280, 'height': 720}); errs = watch(page)
     page.goto(URL); page.wait_for_function('() => window.__cc', timeout=90000); page.wait_for_timeout(1200)
     start(page, 0); d0 = js(page, 'c.enemies.total'); start(page, 2); d2 = js(page, 'c.enemies.total'); start(page, 1); d1 = js(page, 'c.enemies.total')
-    check('bug counts: Decaf 32, Regular 46, Espresso 63', (d0, d1, d2) == (32, 46, 63), f'{d0} / {d1} / {d2}')
+    check('bug counts: Decaf 26, Regular 35, Espresso 50 (Memory Leaks taken out 12-12)', (d0, d1, d2) == (26, 35, 50), f'{d0} / {d1} / {d2}')
     check('level 3 is the Cooling Plant', js(page, 'c.level.def.name') == 'COOLING PLANT')
-    check('Memory Leaks on Regular: 11', js(page, "c.enemies.list.filter(e => e.type === 'leak').length") == 11)
+    check('no Memory Leaks placed', js(page, "c.enemies.list.filter(e => e.type === 'leak').length") == 0)
     page.screenshot(path=f'{out}/01-arrival.png')
     # key logic: what the player can reach with which doors open
     locked = page.evaluate(REACH, ['D', 'S', 'A', 'a'])

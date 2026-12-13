@@ -128,8 +128,9 @@ with sync_playwright() as pw:
     page.screenshot(path=f'{out}/09-dead.png')
     page.click('text=TRY AGAIN'); page.wait_for_timeout(200)
     check('try again restarts the level', js(page, 'c.state') == 'play' and js(page, 'c.player.hp') == 100)
-    # 12-12: bugs at three quarters speed; items taken from 1.4 m
-    check('bugs move at three quarters of their old speed', abs(js(page, "c.enemies.list.find(e => e.type === 'glitch').T.speed") - 3.5 * 0.75) < 1e-6)
+    # 12-12: bugs at 0.65 of their old speed; items taken from 1.4 m; the French Press fires every 0.65 s
+    check('bugs move at 0.65 of their old speed', abs(js(page, "c.enemies.list.find(e => e.type === 'glitch').T.speed") - 3.5 * 0.65) < 1e-6)
+    check('the French Press fires every 0.65 s (was 0.95)', abs(page.evaluate("import('./js/player.js').then(m => m.WEAPONS.press.rate)") - 0.65) < 1e-9)
     r = js(page, """(() => { const L = c.level;
       for (const it of c.things.items) { if (it.deco || !'hHb'.includes(it.k)) continue;
         for (const [dx, dz] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) { const cl = L.at(it.x + dx, it.z + dz);

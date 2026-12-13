@@ -21,8 +21,8 @@ const GLOB = { speed: 8, g: 14, life: 4 };
 const RACE = { window: [4, 3, 2.2], radius: [7, 6.5, 6], spread: 0.12, dash: 9.5 };
 const PACKET = { speed: 15, dmg: 4, life: 3 };
 // PACE scales how fast every bug moves: walking and chasing, the twins' dash and the Crawler's leap
-// (12-12: three quarters of the original speeds; projectiles are unchanged).
-export const PACE = 0.75;
+// (12-12: 0.65 of the original speeds; projectiles are unchanged).
+export const PACE = 0.65;
 for (const T of [...Object.values(TYPES), LEAK]) T.speed *= PACE;
 RACE.dash *= PACE;
 // tiny pixel textures for the Pop-up's floor hatch and its error bolt

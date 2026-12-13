@@ -8,7 +8,7 @@ export const FLAT_PITCH = -0.1, FLAT_CONE = 0.1;
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), NRM = new THREE.Vector3(), FWD = new THREE.Vector3();
 export const WEAPONS = {
   single: { name: 'SINGLE SHOT', slot: 1, rate: 0.32, pellets: 1, spread: 0.01, dmg: 2, ammo: null, seq: [['fire', 0.07], ['idle', 0.0]], sound: 'pistol', kick: 0.012 },
-  press: { name: 'FRENCH PRESS', slot: 2, rate: 0.95, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 },
+  press: { name: 'FRENCH PRESS', slot: 2, rate: 0.65, pellets: 7, spread: 0.07, dmg: 1.5, ammo: 'beans', seq: [['fire', 0.08], ['idle', 0.14], ['pump1', 0.2], ['pump2', 0.16], ['idle', 0]], sound: 'shotgun', kick: 0.03 },
   grinder: { name: 'THE GRINDER', slot: 3, rate: 0.1, pellets: 1, spread: 0.028, dmg: 1.6, ammo: 'grounds', seq: [['fire', 0.05], ['spin', 0.05], ['idle', 0]], sound: 'grinder', kick: 0.007 },
   // Dark Roast: launches a scalding coffee pod that bursts on whatever it hits (roast.js does the flight and the blast).
   // Never picked for you when another weapon runs dry.
