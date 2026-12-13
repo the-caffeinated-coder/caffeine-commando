@@ -9,7 +9,7 @@ export const END = {
     '',
     'You beat them all with kitchen appliances.',
     '',
-    'The Glitches are squashed. Every Pop-up has been closed, unread. The Race Conditions finally finished at the same time. And under the building, a cracked screen shows one red dot, then nothing at all.',
+    'The Glitches are squashed. Every Pop-up has been closed, unread. The Web Crawlers will never leap again. And under the building, a cracked screen shows one red dot, then nothing at all.',
     '',
     'Nobody will ever know. The changelog will say "Minor fixes."',
     '',
