@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { nearest, P } from './palette.js';
 import { glitchRig, poseGlitch, crawlerRig, poseCrawler, popupRig, posePopup, leakRig, poseLeak, raceRig, poseRace, singleShotModel, poseSingleShot, frenchPressModel, poseFrenchPress, grinderModel, poseGrinder,
-  darkRoastModel, poseDarkRoast, pickupModels } from './models.js';
+  darkRoastModel, poseDarkRoast, pickupModels, hangingModels, bossRig, poseBoss } from './models.js';
 
 const OUTLINE = [7, 8, 10];
 const toSRGB = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
@@ -78,19 +78,19 @@ export class SpriteBaker {
     return t;
   }
   // ortho camera looking at the model from slightly above; returns the pixel row of the ground point
-  _frameOrtho(size, elev) {
+  _frameOrtho(size, elev, cyFrac = 0.33) {           // cyFrac: the height the camera looks at, as a share of size
     const c = this.ortho, hs = size / 2;
     Object.assign(c, { left: -hs, right: hs, top: hs, bottom: -hs }); c.updateProjectionMatrix();
-    const cy = size * 0.33, d = 10;
+    const cy = size * cyFrac, d = 10;
     c.position.set(0, cy + Math.sin(elev) * d, Math.cos(elev) * d); c.lookAt(0, cy, 0); c.updateMatrixWorld();
     const g = new THREE.Vector3(0, 0, 0).project(c);
     return (1 - (g.y * 0.5 + 0.5));                         // 0 = top, 1 = bottom
   }
 
   // enemy: frames = [[anim, frameIndex, allAngles]]
-  bakeEnemy(rig, pose, { px, size, elev, frames }) {
+  bakeEnemy(rig, pose, { px, size, elev, frames, cy }) {
     this.scene.add(rig.root);
-    const rows = frames.length, sheet = this._sheet(8, rows, px, px), anchor = this._frameOrtho(size, elev), index = {};
+    const rows = frames.length, sheet = this._sheet(8, rows, px, px), anchor = this._frameOrtho(size, elev, cy), index = {};
     frames.forEach(([anim, f, all], row) => {
       for (let a = 0; a < 8; a++) {
         if (!all && a > 0) break;
@@ -131,6 +131,29 @@ export class SpriteBaker {
     const tex = this._texture(sheet);
     for (const k of keys) out[k].tex = tex, out[k].cols = keys.length;
     return out;
+  }
+  // Level 5's hanging decorations: tall (the chain runs up to 4.6 m), so a bigger cell, framed round the middle.
+  // Same shape as bakePickups' entries, so things.js treats them alike.
+  bakeDecor(M) {
+    const models = hangingModels(M), keys = Object.keys(models), px = 224;
+    const sheet = this._sheet(keys.length, 1, px, px), out = {};
+    keys.forEach((k, i) => {
+      const { g, size } = models[k];
+      this.scene.add(g); g.rotation.y = 0.5;
+      const anchor = this._frameOrtho(size, 0.1, 0.5); g.updateMatrixWorld(true);
+      this._put(sheet, this._shoot(this.ortho, px, px, true), i, 0);
+      this.scene.remove(g);
+      out[k] = { col: i, size, anchor };
+    });
+    const tex = this._texture(sheet);
+    for (const k of keys) out[k].tex = tex, out[k].cols = keys.length;
+    return out;
+  }
+  // the Code Breaker: baked when Level 5 first loads (and again for the other GORE setting), not at boot
+  bakeBoss(M, gore) {
+    return this.bakeEnemy(bossRig(M, gore), poseBoss, { px: 160, size: 4.4, elev: 0.12, cy: 0.42,
+      frames: [['idle', 0, 1], ['walk', 0, 1], ['walk', 1, 1], ['walk', 2, 1], ['walk', 3, 1], ['windup', 0, 1], ['swing', 0, 1], ['throwWind', 0, 1], ['throw', 0, 1],
+        ['slamWind', 0, 1], ['slam', 0, 1], ['roar', 0, 1], ['die', 0, 0], ['die', 1, 0], ['die', 2, 0], ['die', 3, 0]] });
   }
   // first-person weapon frames, drawn bottom-anchored in the overlay
   bakeWeapons(M) {

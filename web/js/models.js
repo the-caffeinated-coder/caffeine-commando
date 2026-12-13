@@ -503,3 +503,202 @@ export function pickupModels(M) {
   }
   return out;
 }
+
+// ------------------------------------------------------------------ Level 5: hooks, and what hangs on them (decorations)
+// Each is drawn from the floor up to 4.6 m, so the chain runs into any ceiling; the sprite is drawn with depth,
+// so the part above the ceiling is hidden. k / j are the GORE OFF versions; kGore / jGore the GORE ON ones.
+function chain(g, M, top, bottom, x = 0, z = 0) {
+  const link = new THREE.TorusGeometry(0.032, 0.009, 5, 10);
+  for (let y = top, i = 0; y > bottom; y -= 0.055, i++) { const l = mesh(link, M.steel, g); l.position.set(x, y, z); l.rotation.set(0, i & 1 ? Math.PI / 2 : 0, Math.PI / 2); l.scale.set(1, 1.35, 1); }
+}
+function sHook(g, M, y, x = 0, z = 0) {          // an S hook: its top at y, its belly 0.24 m below
+  const arc = new THREE.TorusGeometry(0.06, 0.013, 6, 14, Math.PI);
+  const a = mesh(arc, M.chrome, g); a.position.set(x, y - 0.06, z); a.rotation.set(0, Math.PI / 2, 0);
+  const b = mesh(arc, M.chrome, g); b.position.set(x, y - 0.18, z); b.rotation.set(0, Math.PI / 2, Math.PI);
+  const tip = mesh(new THREE.ConeGeometry(0.014, 0.06, 6), M.chrome, g); tip.position.set(x, y - 0.2, z + 0.06);
+}
+function cable(g, mat, x0, y0, z0, x1, y1, z1, r = 0.012) {
+  const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), d = b.clone().sub(a), L = d.length();
+  const c = mesh(new THREE.CylinderGeometry(r, r, L, 6), mat, g); c.position.copy(a).add(b).multiplyScalar(0.5);
+  c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return c;
+}
+// a half-height server rack hung on a hook by its top rail, servers pulled half out, cables spilling from the bottom
+function hangingRack(M, gore) {
+  const g = new THREE.Group(), top = 2.3, h = 1.15, w = 0.56, d = 0.44;
+  chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
+  const rack = new THREE.Group(); rack.position.y = top; rack.rotation.set(0.06, 0.25, -0.05); g.add(rack);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(new THREE.BoxGeometry(0.04, h, 0.04), M.graphite, rack).position.set(x * w / 2, -h / 2, z * d / 2);
+  for (const y of [0, -h]) for (const z of [-1, 1]) mesh(new THREE.BoxGeometry(w, 0.04, 0.04), M.gunmetal, rack).position.set(0, y, z * d / 2);
+  mesh(new THREE.BoxGeometry(0.05, 0.05, d + 0.04), M.chrome, rack).position.set(0, 0.02, 0);
+  for (let i = 0; i < 6; i++) {
+    if (i === 3) continue;                                   // one slot gutted
+    const u = mesh(new THREE.BoxGeometry(w - 0.08, 0.085, d - 0.04), i % 2 ? M.gunmetal : M.steel, rack);
+    u.position.set(0, -0.1 - i * 0.17, (i === 1 ? 0.16 : i === 4 ? 0.1 : 0) + 0.01); u.rotation.z = i === 4 ? 0.12 : 0;
+    const led = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), gore ? M.eRed : [M.eGreen, M.eAmber, M.eCyan][i % 3], u); led.position.set(-0.15, 0, (d - 0.04) / 2 + 0.006);
+  }
+  const cols = gore ? [M.cableRed, M.blood, M.cableRed, M.meat] : [M.cableBlue, M.drum, M.graphite, M.cupRed, M.cableBlue];
+  for (let i = 0; i < 9; i++) {                              // cables hanging out of the bottom (and out of the gutted slot)
+    const x = -0.22 + i * 0.055, y0 = top - (i % 3 === 0 ? 0.6 : h), len = 0.45 + ((i * 37) % 7) * 0.12;
+    cable(g, cols[i % cols.length], x, y0, 0.05 + (i % 2) * 0.1, x + ((i * 13) % 5 - 2) * 0.04, y0 - len, 0.12 + (i % 3) * 0.05, 0.011 + (i % 2) * 0.006);
+  }
+  const drive = mesh(new THREE.BoxGeometry(0.1, 0.03, 0.14), M.chrome, g); drive.position.set(0.12, top - h - 0.62, 0.18); drive.rotation.set(0.4, 0.3, 1.2);
+  cable(g, M.graphite, 0.12, top - h, 0.15, 0.12, top - h - 0.6, 0.18);
+  if (gore) {
+    mesh(new THREE.BoxGeometry(w + 0.02, 0.1, d + 0.02), M.blood, rack).position.set(0, -h + 0.04, 0);
+    for (let i = 0; i < 6; i++) { const dr = mesh(new THREE.SphereGeometry(0.025, 6, 5), M.blood, g); dr.scale.set(1, 2.4, 1); dr.position.set(-0.2 + i * 0.08, top - h - 0.25 - (i % 3) * 0.3, 0.1 + (i % 2) * 0.08); }
+  }
+  return { g, size: 4.8 };
+}
+// GORE OFF: a gutted tower server hung by its handle; GORE ON: a side of beef
+function hangingTower(M) {
+  const g = new THREE.Group(), top = 2.25;
+  chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
+  const t = new THREE.Group(); t.position.y = top; t.rotation.set(0, 1.0, 0.08); g.add(t);      // the open side towards the camera
+  mesh(new THREE.BoxGeometry(0.08, 0.04, 0.2), M.chrome, t).position.set(0, -0.02, 0);
+  const cs = mesh(new THREE.BoxGeometry(0.28, 0.75, 0.56), M.gunmetal, t); cs.position.y = -0.42;
+  mesh(new THREE.BoxGeometry(0.02, 0.66, 0.5), M.pcb, t).position.set(-0.145, -0.42, 0);     // the board, side panel gone
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.03, 0.2, 0.025), M.gold, t).position.set(-0.165, -0.3, -0.12 + i * 0.05);
+  mesh(new THREE.BoxGeometry(0.04, 0.1, 0.1), M.chrome, t).position.set(-0.17, -0.48, 0.12);
+  const fan = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 12), M.rubber, t); fan.rotation.z = Math.PI / 2; fan.position.set(-0.17, -0.66, -0.1);
+  const psu = mesh(new THREE.BoxGeometry(0.15, 0.09, 0.14), M.steel, g); psu.position.set(0.05, top - 1.35, 0.05); psu.rotation.set(0.3, 0.6, 0.2);
+  for (const [x, c] of [[-0.02, M.drum], [0.02, M.graphite], [0.06, M.cupRed]]) cable(g, c, x, top - 0.8, 0.04, x + 0.03, top - 1.3, 0.05);
+  for (let i = 0; i < 3; i++) { const rb = mesh(new THREE.BoxGeometry(0.06, 0.5, 0.004), M.plastic, g); rb.position.set(-0.08 + i * 0.05, top - 1.05, -0.12); rb.rotation.z = (i - 1) * 0.15; }
+  return { g, size: 4.8 };
+}
+function hangingSide(M) {
+  const g = new THREE.Group(), top = 2.35;
+  chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
+  const prof = [[0.0, 0], [0.05, 0.02], [0.08, 0.2], [0.2, 0.45], [0.3, 0.8], [0.31, 1.1], [0.26, 1.4], [0.16, 1.62], [0.0, 1.7]].map(([x, y]) => new THREE.Vector2(x, y));
+  const side = new THREE.Group(); side.position.y = top - 0.05; side.rotation.set(Math.PI, 0.3, 0.04); g.add(side);
+  const body = mesh(new THREE.LatheGeometry(prof, 18), M.meat, side); body.scale.set(1, 1, 0.42);
+  for (const [y, s] of [[0.55, 0.24], [0.95, 0.3], [1.3, 0.26]]) { const f = mesh(new THREE.TorusGeometry(s, 0.03, 5, 18, Math.PI), M.fat, side); f.position.set(0, y, 0); f.rotation.set(Math.PI / 2, 0, 0); f.scale.set(1, 0.42, 1); }
+  for (let i = 0; i < 6; i++) { const rib = mesh(new THREE.BoxGeometry(0.42 - Math.abs(i - 2.5) * 0.05, 0.025, 0.02), M.fat, side); rib.position.set(0, 0.6 + i * 0.12, -0.12); }
+  const bone = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 8), M.fat, side); bone.position.y = -0.05;
+  for (let i = 0; i < 4; i++) { const dr = mesh(new THREE.SphereGeometry(0.022, 6, 5), M.blood, g); dr.scale.set(1, 2.6, 1); dr.position.set(-0.08 + i * 0.06, top - 1.85 - (i % 2) * 0.22, 0.02); }
+  return { g, size: 4.8 };
+}
+export function hangingModels(M) {
+  const i = new THREE.Group(); chain(i, M, 4.5, 2.3); sHook(i, M, 2.32);
+  return { k: hangingRack(M, false), kGore: hangingRack(M, true), j: hangingTower(M), jGore: hangingSide(M), i: { g: i, size: 4.8 } };
+}
+
+// ------------------------------------------------------------------ the Code Breaker: Level 5's boss
+// A butcher about 3 m tall with a cracked CRT for a head, one red eye on the screen, a cleaver for a right hand
+// and a hook on a chain in his left. The apron's stains are grime with GORE OFF and blood with GORE ON.
+export const BOSS = { HIP: 1.28, THIGH: 0.56, SHIN: 0.56 };
+export function bossRig(M, gore) {
+  const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = BOSS.HIP; root.add(hips);
+  const stain = gore ? M.blood : M.grime;
+  mesh(new RoundedBoxGeometry(0.66, 0.34, 0.44, 2, 0.08), M.rubber, hips).position.y = -0.04;
+  const legs = [-1, 1].map(s => {
+    const thigh = new THREE.Group(); thigh.position.set(s * 0.2, -0.1, 0); hips.add(thigh);
+    mesh(new THREE.CylinderGeometry(0.18, 0.15, BOSS.THIGH, 12), M.rubber, thigh).position.y = -BOSS.THIGH / 2;
+    const shin = new THREE.Group(); shin.position.y = -BOSS.THIGH; thigh.add(shin);
+    mesh(new THREE.SphereGeometry(0.15, 10, 8), M.rubber, shin);
+    mesh(new THREE.CylinderGeometry(0.15, 0.12, BOSS.SHIN, 12), M.rubber, shin).position.y = -BOSS.SHIN / 2;
+    const boot = mesh(new RoundedBoxGeometry(0.3, 0.2, 0.46, 2, 0.06), M.graphite, shin); boot.position.set(0, -BOSS.SHIN - 0.02, 0.08);
+    return { thigh, shin, s };
+  });
+  const torso = new THREE.Group(); torso.position.y = 0.05; hips.add(torso);
+  const chest = mesh(new THREE.SphereGeometry(0.5, 20, 14), M.rubber, torso); chest.scale.set(1.3, 1.22, 0.86); chest.position.y = 0.56;
+  mesh(new THREE.SphereGeometry(0.22, 12, 10), M.flesh, torso).position.set(0, 1.0, 0.18);                  // a bull neck
+  const apron = new THREE.Group(); apron.position.set(0, 0.62, 0.4); apron.rotation.x = -0.06; torso.add(apron);
+  mesh(new THREE.BoxGeometry(0.72, 1.3, 0.04), M.apron, apron).position.y = -0.26;
+  for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(0.07, 0.62, 0.03), M.apron, torso); st.position.set(s * 0.3, 0.95, 0.2); st.rotation.set(-0.5, 0, s * 0.15); }
+  for (const [x, y, sx, sy] of [[-0.16, -0.05, 0.14, 0.2], [0.18, -0.45, 0.11, 0.26], [0.0, -0.72, 0.2, 0.14], [-0.22, -0.58, 0.07, 0.18], [0.14, 0.18, 0.08, 0.09]]) {
+    const p = mesh(new THREE.SphereGeometry(1, 8, 6), stain, apron); p.scale.set(sx, sy, 0.012); p.position.set(x, y, 0.024);
+  }
+  for (let i = 0; i < 9; i++) {                                // a chain round the waist
+    const a = -Math.PI * 0.85 + i * 0.21, l = mesh(new THREE.TorusGeometry(0.05, 0.014, 5, 10), M.steel, torso);
+    l.position.set(Math.sin(a) * 0.56, 0.12 - Math.cos(a * 1.3) * 0.04, Math.cos(a) * 0.42); l.rotation.set(0, a + (i & 1 ? Math.PI / 2 : 0), Math.PI / 2);
+  }
+  // the head: a CRT on the bull neck, tipped forward
+  const neck = new THREE.Group(); neck.position.set(0, 1.12, 0.12); torso.add(neck);
+  const head = new THREE.Group(); head.position.set(0, 0.38, 0.06); neck.add(head);
+  mesh(new RoundedBoxGeometry(0.8, 0.66, 0.6, 2, 0.05), M.crt, head);
+  const tube = mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.42, 4), M.crt, head); tube.rotation.set(Math.PI / 2, Math.PI / 4, 0); tube.position.z = -0.48;
+  mesh(new THREE.BoxGeometry(0.68, 0.54, 0.02), M.graphite, head).position.z = 0.3;
+  const scr = mesh(new THREE.SphereGeometry(1.1, 18, 12, -0.27, 0.54, Math.PI / 2 - 0.23, 0.46), M.screen, head); scr.position.z = -0.775;
+  const face = new THREE.Group(); face.position.z = 0.33; head.add(face);
+  for (const [x0, y0, x1, y1] of [[-0.27, 0.2, -0.1, 0.02], [-0.1, 0.02, -0.15, -0.15], [-0.1, 0.02, 0.07, -0.05], [0.07, -0.05, 0.25, -0.2], [0.07, -0.05, 0.12, 0.15]]) {
+    const L = Math.hypot(x1 - x0, y1 - y0), c = mesh(new THREE.BoxGeometry(L, 0.016, 0.006), M.ePaper, face);
+    c.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); c.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+  }
+  const eye = new THREE.Group(); eye.position.set(0.11, 0.06, 0.01); face.add(eye);
+  mesh(new THREE.CircleGeometry(0.115, 16), M.eRed, eye);
+  mesh(new THREE.CircleGeometry(0.045, 12), M.flash, eye).position.z = 0.002;
+  const line = mesh(new THREE.BoxGeometry(0.56, 0.026, 0.006), M.eWhite, face), dot = mesh(new THREE.CircleGeometry(0.035, 10), M.eWhite, face);
+  for (let i = 0; i < 7; i++) {                               // cables out of the back, hanging like hair
+    const x = -0.27 + i * 0.09; cable(head, i % 3 ? M.rubber : M.graphite, x, 0.14, -0.5, x * 1.3, -0.6 - (i % 3) * 0.14, -0.7, 0.024);
+  }
+  // arms: the left holds a hook on a short chain, the right ends in a cleaver
+  const arm = (s, hand) => {
+    const sh = new THREE.Group(); sh.position.set(s * 0.74, 0.95, 0.02); torso.add(sh);
+    mesh(new THREE.SphereGeometry(0.25, 12, 10), M.flesh, sh);
+    mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.58, 10), M.flesh, sh).position.y = -0.29;
+    const el = new THREE.Group(); el.position.y = -0.58; sh.add(el);
+    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.flesh, el);
+    mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.5, 10), M.rubber, el).position.y = -0.25;
+    const hd = new THREE.Group(); hd.position.y = -0.52; el.add(hd); hand(hd);
+    return { sh, el, hd, s };
+  };
+  const L = arm(1, hd => {
+    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.rubber, hd);
+    chain(hd, M, -0.06, -0.36); const hk = new THREE.Group(); hk.scale.setScalar(1.8); hk.position.y = -0.36; hd.add(hk); sHook(hk, M, 0);
+  });
+  const R = arm(-1, hd => {
+    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.rubber, hd);
+    mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M.wood, hd).position.y = -0.1;
+    const blade = new THREE.Group(); blade.position.y = -0.2; hd.add(blade);         // the flat of the blade faces forward, its edge outward
+    mesh(new THREE.BoxGeometry(0.5, 0.84, 0.04), M.steel, blade).position.set(-0.1, -0.42, 0.06);
+    mesh(new THREE.BoxGeometry(0.06, 0.84, 0.036), M.chrome, blade).position.set(-0.37, -0.42, 0.06);
+    mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 10), M.rubber, blade).rotateX(Math.PI / 2).position.set(0.07, -0.7, 0.06);
+    if (gore) mesh(new THREE.BoxGeometry(0.07, 0.36, 0.044), M.blood, blade).position.set(-0.34, -0.6, 0.06);
+  });
+  return { root, hips, torso, legs, neck, head, eye, line, dot, L, R };
+}
+// frames: idle, walk 0-3, windup, swing, throwWind, throw, slamWind, slam, roar, die 0-3 (front only)
+export function poseBoss(r, anim, f) {
+  r.hips.position.set(0, BOSS.HIP, 0); r.hips.rotation.set(0, 0, 0);
+  r.torso.rotation.set(0.18, 0, 0); r.neck.rotation.set(0.12, 0, 0);
+  for (const l of r.legs) { l.thigh.rotation.set(0, 0, l.s * 0.04); l.shin.rotation.set(0, 0, 0); }
+  for (const a of [r.L, r.R]) { a.sh.rotation.set(0, 0, a.s * 0.18); a.el.rotation.set(-0.25, 0, 0); a.hd.rotation.set(0, 0, 0); }
+  r.eye.visible = true; r.eye.scale.setScalar(1); r.line.visible = false; r.dot.visible = false;
+  const knees = (k, lean = 0) => {                    // crouch by k metres, keeping the feet down
+    const c = Math.acos(Math.max(-1, Math.min(1, 1 - k / BOSS.THIGH)));
+    r.hips.position.y = BOSS.HIP - k * 1.4; for (const l of r.legs) { l.thigh.rotation.x = -c - lean; l.shin.rotation.x = c * 2; }
+  };
+  if (anim === 'walk') {
+    const ph = f / 4 * Math.PI * 2;
+    r.legs.forEach(l => { const p = ph + (l.s > 0 ? 0 : Math.PI); l.thigh.rotation.x = Math.sin(p) * 0.42; l.shin.rotation.x = Math.max(0, -Math.cos(p)) * 0.7; });
+    r.hips.position.y = BOSS.HIP - Math.abs(Math.sin(ph)) * 0.05; r.torso.rotation.y = Math.sin(ph) * 0.1;
+    r.L.sh.rotation.x = -Math.sin(ph) * 0.35; r.R.sh.rotation.x = Math.sin(ph) * 0.3;
+  } else if (anim === 'windup') {
+    r.torso.rotation.set(0.0, 0.4, 0); r.R.sh.rotation.set(2.75, 0, -0.35); r.R.el.rotation.x = -0.9; r.L.sh.rotation.set(-0.6, 0, 0.3); r.eye.scale.setScalar(1.4); knees(0.06);
+  } else if (anim === 'swing') {
+    r.torso.rotation.set(0.42, -0.45, 0); r.R.sh.rotation.set(-1.05, 0, 0.25); r.R.el.rotation.x = -0.1; r.L.sh.rotation.set(0.4, 0, 0.3); knees(0.14, 0.15);
+  } else if (anim === 'throwWind') {
+    r.torso.rotation.set(0.08, -0.35, 0); r.L.sh.rotation.set(1.7, 0, 0.3); r.L.el.rotation.x = -0.6; r.R.sh.rotation.set(-0.4, 0, -0.25);
+  } else if (anim === 'throw') {
+    r.torso.rotation.set(0.32, 0.35, 0); r.L.sh.rotation.set(-1.45, 0, 0.1); r.L.el.rotation.x = -0.05; r.R.sh.rotation.set(0.5, 0, -0.3); knees(0.08);
+  } else if (anim === 'slamWind') {
+    r.torso.rotation.set(-0.12, 0, 0); r.neck.rotation.x = -0.25; r.L.sh.rotation.set(-2.85, 0, 0.25); r.R.sh.rotation.set(-2.85, 0, -0.25); r.L.el.rotation.x = -0.5; r.R.el.rotation.x = -0.5; r.eye.scale.setScalar(1.5);
+  } else if (anim === 'slam') {
+    knees(0.42, 0.2); r.torso.rotation.set(0.75, 0, 0); r.L.sh.rotation.set(-0.95, 0, 0.15); r.R.sh.rotation.set(-0.95, 0, -0.15); r.L.el.rotation.x = 0; r.R.el.rotation.x = 0;
+  } else if (anim === 'roar') {
+    r.torso.rotation.set(-0.16, 0, 0); r.neck.rotation.x = -0.45; r.L.sh.rotation.set(-0.3, 0, 1.25); r.R.sh.rotation.set(-0.3, 0, -1.25); r.L.el.rotation.x = -0.7; r.R.el.rotation.x = -0.7; r.eye.scale.setScalar(1.6);
+  } else if (anim === 'die') {
+    if (f === 0) { r.torso.rotation.set(-0.3, 0.2, 0.1); r.neck.rotation.set(-0.3, 0, 0.3); r.L.sh.rotation.set(0.2, 0, 0.7); r.R.sh.rotation.set(0.3, 0, -0.8); r.eye.scale.setScalar(1.8); knees(0.05); }
+    else if (f === 1) {                                     // on his knees; the picture collapses to a line
+      r.hips.position.y = 0.78; for (const l of r.legs) { l.thigh.rotation.x = -0.15; l.shin.rotation.x = 1.6; }
+      r.torso.rotation.set(0.45, 0, 0); r.neck.rotation.set(0.35, 0, 0.15); r.L.sh.rotation.set(0.05, 0, 0.12); r.R.sh.rotation.set(0.05, 0, -0.12);
+      r.eye.visible = false; r.line.visible = true;
+    } else {                                                 // toppling over sideways, then down: a dot, then nothing
+      r.hips.position.y = f === 2 ? 0.62 : 0.34; r.hips.rotation.z = f === 2 ? -0.75 : -1.45;
+      for (const l of r.legs) { l.thigh.rotation.x = -0.3; l.shin.rotation.x = 0.5; }
+      r.torso.rotation.set(0.15, 0, 0); r.L.sh.rotation.set(0, 0, 0.9); r.R.sh.rotation.set(-0.4, 0, -0.5);
+      r.eye.visible = false; r.dot.visible = f === 2;
+    }
+  }
+}

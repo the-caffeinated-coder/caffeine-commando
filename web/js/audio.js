@@ -128,3 +128,40 @@ Object.assign(Sound.prototype, {
 });
 const _alert = Sound.prototype.alert;
 Sound.prototype.alert = function (x, z, kind) { if (kind === 'popup') { this.popAim(x, z); return; } if (kind === 'leak') { this.leakAlert(x, z); return; } if (kind === 'race') { this.raceAlert(x, z); return; } _alert.call(this, x, z, kind); };
+// ---- Level 5: the descent, the arena gate, the Code Breaker, the ride up
+Object.assign(Sound.prototype, {
+  // a low drone for the ride down (stopped by the returned function)
+  drone() {
+    if (!this.ready) return () => {};
+    const c = this.ctx, g = c.createGain(), o = this._out(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.5, c.currentTime + 0.6); g.connect(o);
+    const nodes = [[41, 0.16, 'sawtooth'], [55, 0.12, 'sine'], [82.4, 0.05, 'triangle']].map(([f, v, t]) => { const x = c.createOscillator(), xg = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; x.type = t; x.frequency.value = f; xg.gain.value = v; x.connect(lp); lp.connect(xg); xg.connect(g); x.start(); return x; });
+    return () => { const t = c.currentTime; g.gain.setTargetAtTime(0.0001, t, 0.25); nodes.forEach(x => x.stop(t + 1.5)); };
+  },
+  liftFloor() { if (!this.ready) return; const o = this._out(); this._osc('sine', 70, 40, 0.3, 0.45, o); this._noise('lowpass', 500, 120, 1, 0.25, 0.35, o); this._osc('square', 180, 175, 0.05, 0.03, o, 0.05); },
+  flicker() { if (!this.ready) return; const o = this._out(); this._noise('bandpass', 4200, 3800, 6, 0.08, 0.12, o); this._osc('square', 120, 118, 0.08, 0.04, o); },
+  liftStop() { if (!this.ready) return; const o = this._out(); this._osc('sine', 90, 30, 0.6, 0.7, o); this._noise('lowpass', 900, 80, 0.8, 0.5, 0.7, o); [370, 349].forEach((f, i) => this._osc('triangle', f, f, 0.9, 0.14, o, 0.55 + i * 0.35)); },
+  gateDrop(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('lowpass', 700, 200, 1, 1.0, 0.4, o); this._osc('sawtooth', 50, 40, 1.0, 0.08, o); this._osc('sine', 80, 26, 0.7, 0.8, o, 1.1); this._noise('lowpass', 1600, 90, 0.7, 0.6, 0.8, o, 1.1); },
+  bossRoar(x, z, angry) {
+    if (!this.ready) return; const o = this._out(x, z), k = angry ? 1.25 : 1;
+    this._osc('sawtooth', 110 * k, 48, 1.3, 0.22, o); this._osc('square', 73 * k, 36, 1.2, 0.12, o); this._noise('bandpass', 700 * k, 220, 1.5, 1.3, 0.5, o);
+    this._osc('sawtooth', 2400, 900, 0.5, 0.04, o, 0.1);          // the tube's whine underneath
+  },
+  bossStep(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 62, 28, 0.32, 0.6, o); this._noise('lowpass', 420, 80, 0.8, 0.22, 0.45, o); },
+  bossWind(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 1800, 6000, 2, 0.5, 0.2, o); this._osc('sawtooth', 300, 900, 0.5, 0.05, o); },
+  bossSwing(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 900, 2800, 1.2, 0.22, 0.6, o); },
+  bossCleave(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 120, 40, 0.3, 0.6, o); this._noise('lowpass', 2000, 200, 0.7, 0.25, 0.7, o); this._osc('square', 1700, 1500, 0.15, 0.05, o); },
+  bossThrowWind(x, z) { if (!this.ready) return; const o = this._out(x, z); [0, 0.12, 0.24].forEach(t => this._noise('bandpass', 2600, 2200, 5, 0.06, 0.18, o, t)); },
+  bossThrow(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('bandpass', 1200, 3400, 3, 0.35, 0.3, o); for (let i = 0; i < 6; i++) this._osc('square', 2200 + i * 90, 2000, 0.025, 0.03, o, i * 0.05); },
+  hookHit(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('triangle', 1900, 1700, 0.25, 0.12, o); this._osc('triangle', 2650, 2500, 0.2, 0.07, o); this._noise('highpass', 3500, 2000, 1, 0.1, 0.25, o); },
+  bossSlamWind(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sawtooth', 60, 240, 0.85, 0.16, o); this._noise('bandpass', 300, 1400, 2, 0.85, 0.3, o); },
+  bossSlam(x, z) { if (!this.ready) return; const o = this._out(x, z); this._osc('sine', 70, 22, 0.9, 0.95, o); this._noise('lowpass', 1800, 60, 0.7, 0.9, 0.95, o); this._noise('highpass', 4000, 1800, 0.7, 0.4, 0.2, o, 0.05); },
+  bossCrackle(x, z) { if (!this.ready) return; const o = this._out(x, z); this._noise('highpass', 5000, 2500, 0.8, 0.25, 0.35, o); this._osc('square', 900, 60, 0.25, 0.06, o); },
+  bossDie(x, z) {                                // the tube powering off: a falling whine and a thump
+    if (!this.ready) return; const o = this._out(x, z);
+    this._osc('sine', 15600, 400, 1.2, 0.05, o); this._osc('sawtooth', 220, 30, 1.6, 0.16, o); this._noise('lowpass', 1200, 60, 0.8, 1.4, 0.5, o);
+  },
+  lightsUp() { if (!this.ready) return; const o = this._out(); [0, 0.25, 0.5].forEach((t, i) => { this._osc('square', 60, 60, 0.12, 0.08, o, t); this._noise('bandpass', 3000, 2500, 3, 0.1, 0.12, o, t); }); [262, 330, 392, 523].forEach((f, i) => this._osc('triangle', f, f, 0.5, 0.08, o, 0.8 + i * 0.12)); },
+  ascend() { if (!this.ready) return; const o = this._out(); this._osc('sawtooth', 40, 160, 3.2, 0.1, o); this._osc('sine', 55, 220, 3.2, 0.2, o); this._noise('bandpass', 300, 2400, 2, 3.2, 0.12, o); },
+  sunrise() { if (!this.ready) return; const o = this._out(); [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._osc('triangle', f, f, 0.4, 0.09, o, i * 0.16)); },
+  typeKey() { if (!this.ready) return; const o = this._out(); this._osc('square', 1800 + Math.random() * 400, 1500, 0.015, 0.02, o); }
+});

@@ -215,8 +215,7 @@ with sync_playwright() as pw:
     check('the exit lift ends the level with a score screen', js(page, 'c.state') == 'tally' and 'NETWORK CORE' in page.inner_text('#ov'))
     page.screenshot(path=f'{out}/16-tally.png')
     page.click('text=CONTINUE'); page.wait_for_timeout(200)
-    ov = page.inner_text('#ov').replace('\n', ' ')
-    check('continue says the Legacy Vault is next', 'TO BE BREWED' in ov and 'LEVEL 4' in ov and 'THE LEGACY VAULT IS NEXT' in ov, ov[:90])
+    check('continue goes on to Level 5, Cold Storage (12-12: it said the Legacy Vault was next)', js(page, 'c.level.def.id') == 'e1m5' and js(page, 'c.state') == 'play', js(page, 'c.level.def.id'))
     # Level 3 -> Level 4 carries health, weapons and ammo; a restart goes back to them
     js(page, 'c.startLevel(2, 1)'); js(page, 'c.freeze(true)'); js(page, "c.player.giveWeapon('grinder')"); js(page, 'c.player.ammo.grounds = 77'); js(page, 'c.player.ammo.pods = 5'); js(page, 'c.player.hp = 58')
     js(page, 'c.tp(56.5, 6.4, a)', NORTH); hold(page, 'KeyW', 1.2); page.wait_for_timeout(2200)

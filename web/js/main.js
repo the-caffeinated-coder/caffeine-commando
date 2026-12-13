@@ -1,6 +1,6 @@
 // Caffeine Commando · Episode 1: Night Shift. Boot, menus, level flow, main loop.
 import { Gfx, coarse, PIXEL, PIXEL_ORDER } from './gfx.js';
-import { makeTextures } from './textures.js';
+import { makeTextures, GORE } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { SpriteBaker } from './sprites.js';
 import { Level } from './level.js';
@@ -16,8 +16,11 @@ import LEVEL1 from './levels/level1.js';
 import LEVEL2 from './levels/level2.js';
 import LEVEL3 from './levels/level3.js';
 import LEVEL4 from './levels/level4.js';
+import LEVEL5 from './levels/level5.js';
+import { paintSunrise, END_TEXT } from './ending.js';
 
-const LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4];
+const LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5];
+const FOG = [0x020203, 6, 42];                    // the default fog; a level can set its own (def.fog)
 const DIFFS = [
   { id: 0, name: 'DECAF', note: 'Fewer bugs. A gentle start.' },
   { id: 1, name: 'REGULAR', note: 'The way it is meant to be brewed.' },
@@ -35,7 +38,13 @@ function boot() {
   let pixel = store.get('cc.pixel', 'classic'); if (!PIXEL[pixel]) pixel = 'classic';
   const gfx = new Gfx($('game'), pixel);
   const tex = makeTextures(), M = makeMaterials(), baker = new SpriteBaker(gfx.renderer);
-  const sheets = { enemies: baker.bakeEnemies(M), pickups: baker.bakePickups(M), weapons: baker.bakeWeapons(M) };
+  const sheets = { enemies: baker.bakeEnemies(M), pickups: { ...baker.bakePickups(M), ...baker.bakeDecor(M) }, weapons: baker.bakeWeapons(M) };
+  // GORE (off by default): Level 5's blood and carcasses. The gore set swaps in each texture's ...Gore twin.
+  let gore = store.get('cc.gore', '0') === '1';
+  const texSets = { clean: tex, gore: Object.assign({}, tex, Object.fromEntries(GORE.map(k => [k, tex[k + 'Gore']]))) };
+  const texNow = () => gore ? texSets.gore : texSets.clean;
+  const bossSheets = {};                          // the Code Breaker is baked the first time Level 5 loads (once per GORE setting)
+  const bossSheet = () => { const k = gore ? 'gore' : 'clean'; return bossSheets[k] || (bossSheets[k] = baker.bakeBoss(M, gore)); };
   const fx = new Fx(gfx.scene), sound = new Sound(), hud = new Hud();
   sound.on = store.get('cc.sound', '1') === '1';
   const player = new Player({ gfx, sheets: sheets.weapons, fx, sound });
@@ -48,16 +57,23 @@ function boot() {
   let state = 'title', level = null, enemies = null, things = null, levelIndex = 0, diff = 1, levelTime = 0, deadAt = 0, paintPaused = false, attract = true;
   let levelKit = null, pickDiff = 1;            // levelKit: what you carried into this level (health, weapons, ammo); restarts go back to it
   let hazT = 0.2, warned = new Set();            // hurt zones (coolant, the firewall): time to the next tick, and which warnings have shown
+  // Level 5: the ride down (descent), the lights coming up when the boss is down (lightsUp), the ride up (ascendT, whiteOut)
+  let descent = null, lightsUp = null, ascendT = 0, whiteOut = 0, typer = 0;
   const cam = gfx.camera;
 
-  function loadLevel(i, d, isAttract) {
+  function loadLevel(i, d, isAttract, quick = false) {
     if (level) { level.dispose(); enemies.dispose(); things.dispose(); }
+    if (descent && descent.stop) descent.stop();
+    descent = null; lightsUp = null; whiteOut = 0;
     levelIndex = i; diff = d; attract = isAttract;
-    const def = LEVELS[i];
-    level = new Level(def, tex, gfx.scene, d);
+    const def = LEVELS[i], fog = def.fog || FOG;
+    gfx.scene.fog.color.setHex(fog[0]); gfx.scene.fog.near = fog[1]; gfx.scene.fog.far = fog[2];
+    if (def.things.some(t => t[0] === 'V')) sheets.enemies.boss = bossSheet();
+    level = new Level(def, texNow(), gfx.scene, d);
     enemies = new Enemies({ scene: gfx.scene, camera: cam, level, sheets: sheets.enemies, fx, sound });
+    enemies.gore = gore;
     enemies.spawnAll(level.spawns);
-    things = new Things({ scene: gfx.scene, level, sheets: sheets.pickups, sound });
+    things = new Things({ scene: gfx.scene, level, sheets: sheets.pickups, sound, gore });
     level.onMessage = (t, warn) => { hud.message(t); if (warn) sound.locked(); };
     level.onSecret = () => { hud.message('A SECRET IS REVEALED!'); sound.secret(); };
     level.onExit = finishLevel;
@@ -74,6 +90,21 @@ function boot() {
       sound.route(); hud.pickupFlash(); if (!warned.has('routed')) { warned.add('routed'); hud.message('ROUTED!'); }
     };
     level.onCycle = cy => { if (!attract && Math.hypot(cy.x - player.x, cy.z - player.z) < 14) sound.zap(cy.x, cy.z); };
+    if (def.arena) {                                // Level 5: in you go, the gate drops behind you and he wakes
+      level.onArena = () => {
+        if (attract) return;
+        level.closeDoors(def.arena.gate); const g = level.doors.find(q => q.type === def.arena.gate);
+        if (g) sound.gateDrop(g.cells[0].x + 0.5, g.cells[0].z + 0.5);
+        enemies.wakeBoss(); hud.message('THE CODE BREAKER');
+      };
+      level.onExit = ascend;
+      enemies.onBossRage = () => hud.message("NOW HE'S MAD.");
+      enemies.onKill = e => { if (e.type === 'boss') lightsUp = { t: 0, open: false, sound: false }; };
+    }
+    if (def.descent && !isAttract) {                // the ride down: the gate stays shut until the bottom
+      descent = { t: 0, floor: 0, step: quick ? 0.5 : 1.5, flick: -1, stop: sound.drone() };
+      level.dim = 2.6; level.shaft = -3;
+    }
     things.onPickup = (k, label) => {
       hud.message(label); hud.pickupFlash();
       for (const tr of def.triggers || []) if (tr.pickup === k) { level.openDoors(tr.open); if (tr.message) setTimeout(() => hud.message(tr.message), 400); }
@@ -107,26 +138,74 @@ function boot() {
       return `<button data-a="level" data-v="${i}">${i + 1}. ${L.name}<small>${i ? 'Start with the Single Shot.' : 'From the top.'}${best ? ' Best ' + fmt(best) + '.' : ''}</small></button>`;
     }).join('')}</div><div class="row" style="margin-top:14px"><button data-a="new">BACK</button></div>`);
   }
-  function startLevel(i, d, kit = null) {
+  function startLevel(i, d, kit = null, quick = false) {
     store.set('cc.diff', d);
     if (i > (+store.get('cc.reached', '0') || 0)) store.set('cc.reached', i);
-    loadLevel(i, d, false);
+    loadLevel(i, d, false, quick);
     levelKit = kit; if (kit) player.setKit(kit);
     state = 'play'; hud.hideOverlay(); hud.show(true); input.reset(); input.enabled = true;
-    hud.message(LEVELS[i].name);
+    if (!descent) hud.message(LEVELS[i].name);       // a level that starts with a ride down names itself at the bottom
   }
+  // Level 5's ride down: five floors, a step darker on each, a few flickers (only here, never in the fight), a drone
+  function updateDescent(dt) {
+    const D = descent, def = LEVELS[levelIndex], n = def.descent.floors, total = n * D.step;
+    D.t += dt;
+    const fl = Math.min(n, Math.floor(D.t / D.step));
+    if (fl > D.floor) { D.floor = fl; sound.liftFloor(); if (fl < n) hud.toast('SUB-LEVEL ' + fl); }
+    const ph = (D.t % D.step) / D.step, f1 = fl >= 1 && ph > 0.55 && ph < 0.6, f2 = fl >= 3 && ph > 0.72 && ph < 0.75;
+    if ((f1 || f2) && D.flick !== fl * 2 + (f2 ? 1 : 0)) { D.flick = fl * 2 + (f2 ? 1 : 0); sound.flicker(); }
+    level.dim = (2.6 - 1.6 * fl / n) * (f1 || f2 ? 0.25 : 1);
+    level.shaft = -3 * Math.min(1, Math.max(0, (total - D.t) / 0.6));
+    if (D.t >= total) {
+      level.dim = 1; level.shaft = 0; if (D.stop) D.stop(); descent = null;
+      sound.liftStop(); level.openDoors(def.descent.door); hud.toast('SUB-LEVEL ' + n); hud.message(def.name);
+    }
+  }
+  // the boss is down: the lights come up, then the exit lift opens
+  function updateLightsUp(dt) {
+    const L = lightsUp, def = LEVELS[levelIndex]; L.t += dt;
+    const k = Math.min(1, Math.max(0, (L.t - 1.4) / 2.0));
+    level.dim = 1 + k * 2.4; gfx.scene.fog.far = (def.fog || FOG)[2] + k * 40;
+    if (L.t > 1.4 && !L.sound) { L.sound = true; sound.lightsUp(); }
+    if (L.t > 2.6 && !L.open) { L.open = true; level.openDoors(def.arena.exit); hud.message('THE WAY UP IS OPEN'); }
+  }
+  // into the exit lift: it rises, the light gets brighter until it whites out, then the score screen
+  function ascend() {
+    if (state !== 'play') return;
+    state = 'ascend'; ascendT = 0; input.enabled = false; input.reset(); input.unlock(); sound.ascend();
+  }
+  function updateAscend(dt) {
+    ascendT += dt;
+    level.shaft = Math.min(4, ascendT * 3);
+    whiteOut = Math.min(1, Math.max(0, (ascendT - 0.9) / 2.2));
+    if (ascendT > 3.3) { whiteOut = 0.25; finishLevel(); }
+  }
+  const pauseMenu = () => hud.overlay(`<div class="head">PAUSED</div><div class="menu"><button data-a="resume">RESUME</button><button data-a="restart">RESTART LEVEL</button>
+      <button data-a="gore">GORE: ${gore ? 'ON' : 'OFF'}<small>${gore ? 'Blood and carcasses on the last floor.' : 'The last floor without the blood.'}</small></button><button data-a="title">QUIT TO TITLE</button></div><div class="keys">${KEYS}</div>`);
   function pause() {
     if (state !== 'play') return;
     state = 'pause'; paintPaused = true; input.enabled = false; input.reset(); input.unlock();
-    hud.overlay(`<div class="head">PAUSED</div><div class="menu"><button data-a="resume">RESUME</button><button data-a="restart">RESTART LEVEL</button><button data-a="title">QUIT TO TITLE</button></div><div class="keys">${KEYS}</div>`);
+    if (descent && descent.stop) { descent.stop(); descent.stop = null; }
+    pauseMenu();
   }
-  function resume() { if (state !== 'pause') return; state = 'play'; hud.hideOverlay(); input.enabled = true; }
+  function resume() { if (state !== 'pause') return; state = 'play'; hud.hideOverlay(); input.enabled = true; if (descent && !descent.stop) descent.stop = sound.drone(); }
+  // GORE on or off, live: the level's textures, the hooks' decorations, the boss's sprite and his death
+  function setGore(v) {
+    gore = v; store.set('cc.gore', gore ? '1' : '0');
+    if (level) level.retexture(texNow());
+    if (things) things.setGore(gore);
+    if (enemies) {
+      enemies.gore = gore;
+      const b = enemies.boss; if (b) { const sh = bossSheet(); sheets.enemies.boss = sh; b.sh = sh; b.m.material.map = sh.tex.clone(); b.m.material.map.needsUpdate = true; b.m.material.needsUpdate = true; }
+    }
+    paintPaused = true;
+  }
   function die() {
     state = 'dead'; deadAt = performance.now(); input.enabled = false; input.reset(); input.unlock(); sound.die();
     setTimeout(() => { if (state === 'dead') hud.overlay(`<div class="head red">OUT OF COFFEE</div><div class="menu"><button data-a="restart">TRY AGAIN</button><button data-a="title">QUIT TO TITLE</button></div>`); }, 1200);
   }
   function finishLevel() {
-    if (state !== 'play') return;
+    if (state !== 'play' && state !== 'ascend') return;
     state = 'tally'; input.enabled = false; input.reset(); input.unlock(); sound.complete(); hud.show(false);
     const def = LEVELS[levelIndex], k = enemies.kills, n = enemies.total, s = level.secretsFound, sn = level.secretAreas.length;
     const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '--';
@@ -138,10 +217,21 @@ function boot() {
   }
   function afterTally() {
     if (levelIndex + 1 < LEVELS.length) { startLevel(levelIndex + 1, diff, player.kit()); return; }
-    const NEXT = ['LOADING DOCK', 'SERVER HALL', 'COOLING PLANT', 'NETWORK CORE', 'THE LEGACY VAULT'].slice(LEVELS.length);
-    const next = NEXT.length === 1 ? `${NEXT[0]} IS NEXT.` : `${NEXT.slice(0, -1).join(', ')} AND ${NEXT[NEXT.length - 1]} ARE NEXT.`;
-    hud.overlay(`<div class="head">TO BE BREWED</div><div class="note">THAT'S LEVEL ${LEVELS.length} OF EPISODE 1. ${next}</div><div class="row"><button data-a="title">TITLE</button><button data-a="restart">PLAY AGAIN</button></div>`);
-    state = 'end';
+    showSunrise();
+  }
+  // the end of the episode (first pass; Charles still means to refine it): the sunrise, then the end text
+  function showSunrise() {
+    state = 'end'; whiteOut = 0; sound.sunrise(); store.set('cc.done.' + diff, '1');
+    hud.overlay(`<canvas id="sun" class="sun" width="320" height="150"></canvas><div class="head">NIGHT SHIFT<br>COMPLETE</div>
+      <div class="note">EPISODE 1, ALL FIVE FLOORS, ON ${DIFFS[diff].name}.</div><div class="row"><button data-a="endtext">CONTINUE</button></div>`, true);
+    paintSunrise($('sun'));
+  }
+  function showEndText() {
+    hud.overlay(`<div id="endtext" class="endtext"></div><div class="row"><button data-a="title">TITLE</button></div>`, true);
+    const el = $('endtext'); let n = 0; clearInterval(typer);
+    const done = () => { clearInterval(typer); el.textContent = END_TEXT; };
+    typer = setInterval(() => { if (!el.isConnected) { clearInterval(typer); return; } n += 2; el.textContent = END_TEXT.slice(0, n); if (END_TEXT[n] !== ' ') sound.typeKey(); if (n >= END_TEXT.length) done(); }, 45);
+    el.addEventListener('click', done);
   }
   $('ov').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -152,8 +242,10 @@ function boot() {
     else if (a === 'level') startLevel(+b.dataset.v, pickDiff);
     else if (a === 'title') { loadLevel(0, 1, true); showTitle(); }
     else if (a === 'resume') resume();
-    else if (a === 'restart') startLevel(levelIndex, diff, levelKit);
+    else if (a === 'restart') startLevel(levelIndex, diff, levelKit, true);
     else if (a === 'next') afterTally();
+    else if (a === 'endtext') showEndText();
+    else if (a === 'gore') { setGore(!gore); pauseMenu(); }
     if (state === 'play' && e.pointerType === 'mouse') input.lock();
   });
   $('overlay').addEventListener('pointerdown', () => sound.unlock());
@@ -200,6 +292,8 @@ function boot() {
   function logic(dt, t) {
     if (state === 'play') {
       levelTime += dt;
+      if (descent) updateDescent(dt);
+      if (lightsUp) updateLightsUp(dt);
       const inp = input.read();
       player.update(dt, inp, enemies, level, things, true);
       roast.update(dt);
@@ -216,6 +310,9 @@ function boot() {
           if (!warned.has(msg)) { warned.add(msg); hud.message(msg); }
         }
       } else hazT = 0.2;
+    } else if (state === 'ascend') {
+      updateAscend(dt); enemies.update(dt, player); things.update(dt, t, player, cam, 0);
+      if (lightsUp) updateLightsUp(dt);
     } else if (state === 'title' || state === 'end') {
       const a = t * 0.08;                                    // slow pan across the dock for the title screen
       cam.position.set(22 + Math.sin(a) * 9, 3.2 + Math.sin(a * 0.7) * 0.4, 21.5); cam.rotation.set(-0.05, 0.25 + Math.sin(a) * 0.5, 0); cam.updateMatrixWorld();
@@ -226,21 +323,25 @@ function boot() {
       cam.position.y = player.camY; cam.rotation.z += (0.5 - cam.rotation.z) * Math.min(1, dt * 3); cam.updateMatrixWorld();
     }
     if (state !== 'pause') { level.updateDoors(state === 'play' ? 0 : dt, null); fx.update(dt); level.animate(dt); }
-    const f = player.flash * 0.35; level.setFlash(f); enemies.flash = f; gfx.post.uniforms.flash.value = player.flash * 0.06;
+    const f = player.flash * 0.35; level.setFlash(f); enemies.flash = f; gfx.post.uniforms.flash.value = player.flash * 0.06 + whiteOut * 2.6;
   }
-  let last = performance.now(), fpsN = 0, fpsT = last;
+  function paintHud() {
+    if (state !== 'play' && state !== 'dead') return;
+    const W = WEAPONS[player.weapon], b = enemies.boss;
+    hud.set(player, enemies.kills, enemies.total, W.name, W.ammo ? player.ammo[W.ammo] : '--', !!player.target);
+    hud.boss(b && b.awake && b.alive ? b.hp / b.maxHp : null);
+  }
+  let last = performance.now(), fpsN = 0, fpsT = last, held = false;     // held (#debug only): frames draw but game time stands still, so tests step it with sim()
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    if (held) { gfx.renderer.info.reset(); gfx.render(state === 'play' || state === 'dead' || state === 'ascend'); paintHud(); return; }
     if (state === 'pause' && !paintPaused) return;
     gfx.renderer.info.reset();
     logic(dt, now / 1000);
-    gfx.render(state === 'play' || state === 'dead');
+    gfx.render(state === 'play' || state === 'dead' || state === 'ascend');
     paintPaused = false;
-    if (state === 'play' || state === 'dead') {
-      const W = WEAPONS[player.weapon];
-      hud.set(player, enemies.kills, enemies.total, W.name, W.ammo ? player.ammo[W.ammo] : '--', !!player.target);
-    }
+    paintHud();
     fpsN++;
     if (now - fpsT > 500) { const i = gfx.renderer.info.render; hud.stats(`${Math.round(fpsN * 1000 / (now - fpsT))} FPS  ${i.calls} DRAWS  ${gfx.W}x${gfx.H}`); fpsN = 0; fpsT = now; }
   }
@@ -250,9 +351,10 @@ function boot() {
 
   if (DEBUG) window.__cc = {
     get state() { return state; }, get level() { return level; }, get enemies() { return enemies; }, get things() { return things; }, get time() { return levelTime; },
-    player, gfx, hud, input, roast, startLevel, pause, resume,
+    get descent() { return descent; }, get lightsUp() { return lightsUp; }, get gore() { return gore; }, get whiteOut() { return whiteOut; },
+    player, gfx, hud, input, roast, startLevel, pause, resume, setGore, tex: texSets,
     sim: sec => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) logic(1 / 60, performance.now() / 1000 + i / 60); },
-    freeze: v => { enemies.frozen = v; }, info: () => ({ ...gfx.renderer.info.render }),
+    freeze: v => { enemies.frozen = v; }, hold: v => { held = v; }, info: () => ({ ...gfx.renderer.info.render }),
     tp: (x, z, yaw = player.yaw) => { player.x = x; player.z = z; player.yaw = yaw; player.y = level.groundAt(x, z, 0.32, 99); player.camY = player.y + 1.6; player.vx = player.vz = 0; }
   };
 }

@@ -5,7 +5,8 @@ export class Hud {
   constructor() {
     this.e = { hud: $('hud'), hp: $('h-hp'), hpbar: $('h-hpbar'), left: $('h-left'), wname: $('h-wname'), ammo: $('h-ammo'), kills: $('h-kills'),
       badges: $('h-badges'), msgs: $('h-msgs'), cross: $('h-cross'), vign: $('vign'), flash: $('pickflash'), stats: $('stats'),
-      ov: $('overlay'), ovIn: $('ov'), toast: $('toast'), px: $('b-px'), snd: $('b-snd'), auto: $('b-auto'), pause: $('b-pause'), weapon: $('h-right') };
+      ov: $('overlay'), ovIn: $('ov'), toast: $('toast'), px: $('b-px'), snd: $('b-snd'), auto: $('b-auto'), pause: $('b-pause'), weapon: $('h-right'),
+      boss: $('h-boss'), bossbar: $('h-bossbar') };
     this.last = {}; this.msgs = [];
   }
   show(v) { this.e.hud.style.display = v ? '' : 'none'; }
@@ -27,7 +28,12 @@ export class Hud {
   clearMessages() { this.e.msgs.innerHTML = ''; }
   pickupFlash() { const f = this.e.flash; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   stats(t) { this.e.stats.textContent = t; }
-  overlay(html) { this.e.ovIn.innerHTML = html; this.e.ov.classList.remove('hide'); const b = this.e.ovIn.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+  // the boss's health bar (Level 5): a share of his health, or null to hide it
+  boss(f) {
+    const v = f === null ? -1 : Math.max(0, Math.round(f * 200) / 2); if (this.last.boss === v) return; this.last.boss = v;
+    this.e.boss.classList.toggle('on', v >= 0); if (v >= 0) this.e.bossbar.style.width = v + '%';
+  }
+  overlay(html, solid = false) { this.e.ovIn.innerHTML = html; this.e.ov.classList.remove('hide'); this.e.ov.classList.toggle('solid', solid); const b = this.e.ovIn.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
   hideOverlay() { this.e.ov.classList.add('hide'); }
   get overlayOpen() { return !this.e.ov.classList.contains('hide'); }
   toast(t) { const el = this.e.toast; el.textContent = t; el.classList.add('on'); clearTimeout(this._t); this._t = setTimeout(() => el.classList.remove('on'), 1300); }

@@ -40,6 +40,18 @@ export function makeMaterials() {
     pcb: new THREE.MeshStandardMaterial({ color: 0x2f6aa8, roughness: 0.45, metalness: 0.1 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xe0b040, roughness: 0.25, metalness: 1 }),
     drum: new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.45, metalness: 0.3 }),
-    eYellow: new THREE.MeshBasicMaterial({ color: glow(0xffe04a, 1.4) })
+    eYellow: new THREE.MeshBasicMaterial({ color: glow(0xffe04a, 1.4) }),
+    // Level 5: the Code Breaker, the hooks and what hangs on them
+    apron: new THREE.MeshStandardMaterial({ color: 0xa39c8c, roughness: 0.55, metalness: 0.05 }),
+    grime: new THREE.MeshStandardMaterial({ color: 0x3b2e24, roughness: 0.9, metalness: 0 }),
+    blood: new THREE.MeshStandardMaterial({ color: 0x6a0c10, roughness: 0.25, metalness: 0.1 }),
+    flesh: new THREE.MeshStandardMaterial({ color: 0x8c9088, roughness: 0.7, metalness: 0.02 }),
+    crt: new THREE.MeshStandardMaterial({ color: 0xb3a98f, roughness: 0.5, metalness: 0.05 }),
+    screen: new THREE.MeshStandardMaterial({ color: 0x0b100e, roughness: 0.06, metalness: 0.4 }),
+    meat: new THREE.MeshStandardMaterial({ color: 0xa3262a, roughness: 0.45, metalness: 0.05 }),
+    fat: new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.6, metalness: 0 }),
+    cableRed: new THREE.MeshStandardMaterial({ color: 0x8a1416, roughness: 0.35, metalness: 0.05 }),
+    cableBlue: new THREE.MeshStandardMaterial({ color: 0x2a5ea0, roughness: 0.4, metalness: 0.05 }),
+    eWhite: new THREE.MeshBasicMaterial({ color: glow(0xffffff, 1.2) })
   };
 }

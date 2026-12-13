@@ -13,8 +13,16 @@ const TYPES = {
   leak:    { hp: 8,  r: 0.26, height: 0.5, speed: 2.4, eye: 0.35, hitY: 0.24, hitR: 0.34 },
   // Race Condition: always a pair of twins. Kill one and the other has a short window to die too,
   // or the first reboots at full health. They hover (the sprite carries the height) and fire packets.
-  race:    { hp: 9,  r: 0.3,  height: 1.5, speed: 4.4, eye: 1.0, hitY: 0.95, hitR: 0.4 }
+  race:    { hp: 9,  r: 0.3,  height: 1.5, speed: 4.4, eye: 1.0, hitY: 0.95, hitR: 0.4 },
+  // the Code Breaker (Level 5): big, slow and tough. His HP is set by difficulty (BOSS.hp); this one is Regular's.
+  boss:    { hp: 900, r: 0.8, height: 3.0, speed: 2.4, eye: 2.75, hitY: 1.85, hitR: 1.1 }
 };
+// The Code Breaker's numbers, [decaf, regular, espresso] where there are three. He sleeps on his dais until you're in
+// the arena (and shrugs off anything before that). Two attacks: a cleaver swing up close with a clear wind-up, and a
+// hook thrown at range that you can sidestep. At half health he gets angry: he moves and recovers faster and adds a
+// floor slam whose shockwave hurts everyone within slamR. That's the only change.
+const BOSS = { hp: [600, 900, 1250], rage: 1.45, reach: 2.9, wind: [0.85, 0.75, 0.65], cleave: [16, 24, 32],
+  hook: { speed: 12, dmg: [8, 12, 16], life: 3.5 }, slamR: 6.5, slam: [18, 26, 34], die: 0.45, gone: 2.3 };
 const LEAK = { hp: 40, r: 0.62, height: 1.1, speed: 1.4, eye: 0.85, hitY: 0.62, hitR: 0.8, s0: 0.55, s1: 1.4, grow: [55, 42, 32] };
 const BOLT = { speed: 9.5, dmg: 9, life: 5 };
 const GLOB = { speed: 8, g: 14, life: 4 };
@@ -51,6 +59,14 @@ function packetTex(c0, c1) {                 // a Race Condition's packet: a lit
     for (let j = 2; j < 8; j += 2) for (let i = 2; i < 8; i++) if ((i * 7 + j * 3) % 5 < 3) box(g, i, j, 1, 1, c1);
   });
 }
+function hookTex() {                           // the Code Breaker's thrown hook: a chrome S hook trailing two links
+  return pixTex(16, 16, g => {
+    const px = (x, y, c) => box(g, x, y, 1, 1, c);
+    for (let a = 0; a < 15; a++) { const t = a / 14 * Math.PI; px(Math.round(8 + Math.cos(t) * 4), Math.round(5 - Math.sin(t) * 3), a < 7 ? P.k12 : P.k9); px(Math.round(8 - Math.cos(t) * 4), Math.round(10 + Math.sin(t) * 3), a < 7 ? P.k10 : P.k12); }
+    box(g, 4, 5, 1, 5, P.k11); box(g, 12, 10, 1, 3, P.k8); px(12, 3, P.w1); px(4, 13, P.r4);
+    box(g, 7, 0, 2, 1, P.k8); box(g, 8, 1, 1, 1, P.k10);
+  });
+}
 function globTex() {                           // a Memory Leak's glob: a green blob with a highlight
   return pixTex(12, 12, g => {
     for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const d = Math.hypot(i - 5.5, j - 6); if (d < 5.6) box(g, i, j, 1, 1, d > 4.6 ? P.g2 : j < 5 ? P.g4 : P.g3); }
@@ -76,7 +92,7 @@ export class Enemies {
     this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
     this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.globMat = null; this.hatches = null; this.hatchTex = null;
     this.packetMats = {}; this.pairs = []; this.tetherGeo = new THREE.BoxGeometry(0.025, 0.025, 1).translate(0, 0, 0.5);
-    this.onRaceDown = () => {};
+    this.onRaceDown = () => {}; this.onBossRage = () => {}; this.boss = null; this.hookMat = null; this.gore = false;
   }
   dispose() {
     for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); if (e.hatch) this.scene.remove(e.hatch); }
@@ -117,6 +133,7 @@ export class Enemies {
     if (type === 'crawler') { e.laser = new THREE.Mesh(this.laserGeo, this.laserMat.clone()); e.laser.visible = false; this.scene.add(e.laser); }
     if (type === 'leak') { e.T = { ...T }; e.k = 0; e.maxHp = T.hp; e.spitCd = 1.5 + Math.random() * 2; this._grow(e, 0); }
     if (type === 'race') { e.down = false; e.downT = 0; e.fireCd = 0.8 + Math.random() * 1.2; e.dashCd = 1 + Math.random() * 2; e.dashT = 0; e.dx = 0; e.dz = 0; }
+    if (type === 'boss') { e.maxHp = e.hp = BOSS.hp[this.level.diff]; e.state = 'dormant'; e.rage = false; e.atkCd = 0.8; e.throwCd = 2.2; e.slamCd = 2.5; e.stepT = 0; e.fxN = 0; this.boss = e; }
     if (type === 'popup') {                        // hides under a floor hatch until it pops up
       e.rise = 0; e.state = 'down'; e.cd = 0.3 + Math.random() * 0.8; e.hy = T.hitY - T.sink; m.visible = false;
       const hg = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), l = this.level.spriteLight(x, z) * 1.1;
@@ -129,7 +146,8 @@ export class Enemies {
   }
   get alive() { return this.list.filter(e => e.alive); }
   wake(e) {
-    if (e.awake || !e.alive) return; e.awake = true; if (e.type !== 'popup') e.state = e.type === 'race' ? 'fly' : 'chase';
+    if (e.awake || !e.alive || e.type === 'boss') return; e.awake = true;      // (the boss wakes only from wakeBoss())
+    if (e.type !== 'popup') e.state = e.type === 'race' ? 'fly' : 'chase';
     if (e.type === 'race') { if (e.twin === 0) this.sound.alert(e.x, e.z, 'race'); this.wake(e.mate); return; }
     this.sound.alert(e.x, e.z, e.type);
   }
@@ -141,13 +159,19 @@ export class Enemies {
     e.m.scale.setScalar(lerp(L.s0, L.s1, e.k));
   }
   noise(px, pz) { for (const e of this.list) if (e.alive && !e.awake && this.level.pathDist(e.x, e.z) <= 26) this.wake(e); }
+  // you're in his arena: he roars and comes for you
+  wakeBoss() {
+    const e = this.boss; if (!e || !e.alive || e.awake) return;
+    e.awake = true; e.state = 'roar'; e.st = 1.6; this.sound.bossRoar(e.x, e.z, false); this.onShake(0.3);
+  }
 
   update(dt, p) {
     const L = this.level;
     L.updateFlow(p.x, p.z);
     if (!this.frozen) for (const e of this.list) {
-      if (!e.alive) { if (e.deathT < 1) e.deathT += dt; continue; }
+      if (!e.alive) { if (e.deathT < 3) e.deathT += dt; if (e.type === 'boss') this._bossDying(e); continue; }
       e.flash = Math.max(0, e.flash - dt);
+      if (!e.awake && e.type === 'boss') { e.anim += dt * 0.3; continue; }
       if (!e.awake) {
         e.look -= dt;
         if (e.look <= 0) {
@@ -160,7 +184,7 @@ export class Enemies {
         continue;
       }
       if (e.type === 'glitch') this._glitch(e, dt, p); else if (e.type === 'crawler') this._crawler(e, dt, p); else if (e.type === 'leak') this._leak(e, dt, p);
-      else if (e.type === 'race') this._race(e, dt, p); else this._popup(e, dt, p);
+      else if (e.type === 'race') this._race(e, dt, p); else if (e.type === 'boss') this._boss(e, dt, p); else this._popup(e, dt, p);
     }
     if (!this.frozen) this._bolts(dt, p);
     this._render(p);
@@ -360,6 +384,74 @@ export class Enemies {
     e.yaw = angLerp(e.yaw, Math.atan2(dx, dz), Math.min(1, dt * 8));
     e.anim += dt * (3 + Math.hypot(e.vx, e.vz) * 0.6);
   }
+  // The Code Breaker: chase -> (close) wind-up -> cleaver swing -> recover, or (at range) wind-up -> thrown hook.
+  // Angry (half health and below): faster, quicker to recover, and a floor slam with a shockwave when you're near.
+  _boss(e, dt, p) {
+    const L = this.level, D = L.diff, dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), dy = Math.abs(p.y - e.y);
+    e.st -= dt; e.atkCd -= dt; e.throwCd -= dt; e.slamCd -= dt;
+    const fast = e.rage ? BOSS.rage : 1, damp = k => { const f = Math.max(0, 1 - dt * k); e.vx *= f; e.vz *= f; };
+    if (!e.rage && e.hp <= e.maxHp / 2 && e.state === 'chase') {
+      e.rage = true; e.state = 'roar'; e.st = 1.3; this.sound.bossRoar(e.x, e.z, true); this.onShake(0.4); this.onBossRage(e);
+    }
+    switch (e.state) {
+      case 'roar': damp(8); this._move(e, dt); if (e.st <= 0) e.state = 'chase'; break;
+      case 'chase': {
+        const see = L.sight(e.x, e.y + e.T.eye, e.z, p.x, p.y + 1.4, p.z);
+        if (d < BOSS.reach && dy < 1.6 && e.atkCd <= 0) { e.state = 'windup'; e.st = e.rage ? 0.5 : BOSS.wind[D]; this.sound.bossWind(e.x, e.z); break; }
+        if (e.rage && d < BOSS.slamR * 0.85 && e.slamCd <= 0 && see) { e.state = 'slamWind'; e.st = 0.9; this.sound.bossSlamWind(e.x, e.z); break; }
+        if (d > 5 && d < 24 && see && e.throwCd <= 0) { e.state = 'throwWind'; e.st = e.rage ? 0.45 : 0.6; this.sound.bossThrowWind(e.x, e.z); break; }
+        if (d > 1.9) this._chase(e, dt, p, e.T.speed * fast, 3); else damp(8);
+        this._move(e, dt);
+        const sp = Math.hypot(e.vx, e.vz);
+        e.stepT -= dt * sp / (e.T.speed || 1);
+        if (e.stepT <= 0 && sp > 0.3) { e.stepT = 0.62; this.sound.bossStep(e.x, e.z); this.onShake(Math.max(0, 0.1 - d * 0.006)); }
+        break;
+      }
+      case 'windup': damp(10); this._move(e, dt); if (e.st <= 0) { e.state = 'swing'; e.st = 0.28; e.hit = false; this.sound.bossSwing(e.x, e.z); } break;
+      case 'swing':
+        damp(10); this._move(e, dt);
+        if (!e.hit && e.st < 0.2) {
+          e.hit = true;
+          const fwd = (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) / (d || 1);
+          if (d < BOSS.reach + 0.3 && dy < 1.6 && fwd > 0.2) { this.onHurt(BOSS.cleave[D], e); this.sound.bossCleave(e.x, e.z); this.onShake(0.25); }
+        }
+        if (e.st <= 0) { e.state = 'recover'; e.st = e.rage ? 0.4 : 0.65; }
+        break;
+      case 'recover': damp(8); this._move(e, dt); if (e.st <= 0) { e.state = 'chase'; e.atkCd = e.rage ? 0.7 : 1.1; } break;
+      case 'throwWind': damp(10); this._move(e, dt); if (e.st <= 0) { this._throwHook(e, p); e.state = 'throw'; e.st = 0.35; } break;
+      case 'throw': damp(10); this._move(e, dt); if (e.st <= 0) { e.state = 'chase'; e.throwCd = e.rage ? 1.8 + Math.random() : 2.6 + Math.random() * 1.4; } break;
+      case 'slamWind': damp(12); this._move(e, dt); if (e.st <= 0) { this._slam(e, p); e.state = 'slam'; e.st = 0.75; } break;
+      case 'slam': damp(12); this._move(e, dt); if (e.st <= 0) { e.state = 'chase'; e.slamCd = 4.5 + Math.random() * 2.5; e.atkCd = Math.max(e.atkCd, 0.4); } break;
+    }
+    e.yaw = angLerp(e.yaw, Math.atan2(dx, dz), Math.min(1, dt * (e.state === 'chase' || e.state === 'roar' ? 4 : 6)));
+    e.anim += dt * (1.0 + Math.hypot(e.vx, e.vz) * 1.4);
+  }
+  _throwHook(e, p) {                             // from his left hand, straight at where you are now: step aside
+    const b = this._shot('hook'), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = Math.cos(e.yaw), rz = -Math.sin(e.yaw);
+    b.pos.set(e.x + fx * 0.8 + rx * 0.55, e.y + 2.15, e.z + fz * 0.8 + rz * 0.55);
+    b.vel.set(p.x - b.pos.x, p.y + 1.2 - b.pos.y, p.z - b.pos.z).normalize().multiplyScalar(BOSS.hook.speed);
+    b.g = 0; b.dmg = BOSS.hook.dmg[this.level.diff]; b.life = BOSS.hook.life; b.color = 0xc9cfd6; b.m.scale.setScalar(1.6); b.m.position.copy(b.pos);
+    this.sound.bossThrow(e.x, e.z);
+  }
+  _slam(e, p) {                                  // both fists down: a shockwave along the floor, worse the closer you are
+    const d = Math.hypot(p.x - e.x, p.z - e.z), R = BOSS.slamR, D = this.level.diff;
+    this.fx.ring(e.x, e.y, e.z, R); this.fx.sparks(V1.set(e.x, e.y + 0.1, e.z), UP, 60, 0xff6040, 6, 0.6);
+    this.fx.burst(V1.set(e.x, e.y + 0.3, e.z), e.y, 18, [0x2d323a, 0x4a515c, 0x22262d, 0x8a939f], 1.2);
+    this.sound.bossSlam(e.x, e.z); this.onShake(Math.max(0.15, 0.7 - d * 0.04));
+    if (d < R && Math.abs(p.y - e.y) < 1.2) this.onHurt(Math.round(lerp(BOSS.slam[D], BOSS.slam[D] * 0.35, d / R)), e);
+  }
+  // he drops: the picture collapses to a line, then a dot; he topples, then falls apart (no corpse)
+  _bossDying(e) {
+    const T = [0.3, 0.75, 1.2, 1.6, 2.15];
+    while (e.fxN < T.length && e.deathT >= T[e.fxN]) {
+      const i = e.fxN++, c = V1.set(e.x, e.y + (i < 2 ? 2.4 : 1.0), e.z);
+      if (i < T.length - 1) { this.fx.sparks(c, UP, 40, i & 1 ? 0xffffff : 0xff3a2a, 4, 0.5); this.sound.bossCrackle(e.x, e.z); if (i === 2) { this.onShake(0.35); this.sound.land(e.x, e.z); } }
+      else {
+        this.fx.burst(V1.set(e.x, e.y + 0.6, e.z), e.y, 40, this.gore ? [0x6a0c10, 0xa3262a, 0x23272e, 0xa39c8c] : [0x23272e, 0xa39c8c, 0xb3a98f, 0x8a939f], 1.6);
+        this.fx.sparks(V1, UP, 80, this.gore ? 0xa3262a : 0xff6040, 6, 0.7); this.fx.ring(e.x, e.y, e.z, 3.5); this.onShake(0.5); this.sound.crawlerDie(e.x, e.z);
+      }
+    }
+  }
   _down(e) {
     e.down = true; e.downT = RACE.window[this.level.diff]; e.state = 'down'; e.flash = 0; e.dashT = 0; e.vx *= 0.3; e.vz *= 0.3;
     this.fx.sparks(this.center(e, V1), UP, 18, e.twin ? 0xffb040 : 0x3fd0e4, 3, 0.4); this.sound.raceDown(e.x, e.z);
@@ -383,8 +475,9 @@ export class Enemies {
     if (kind === 'bolt' && !this.boltMat) this.boltMat = new THREE.MeshBasicMaterial({ map: boltTex(), fog: false });
     if (kind === 'glob' && !this.globMat) this.globMat = new THREE.MeshBasicMaterial({ map: globTex(), fog: false, alphaTest: 0.5 });
     if (kind.startsWith('packet') && !this.packetMats[kind]) this.packetMats[kind] = new THREE.MeshBasicMaterial({ map: kind === 'packetA' ? packetTex(P.c3, P.w1) : packetTex(P.y4, P.w0), fog: false });
+    if (kind === 'hook' && !this.hookMat) this.hookMat = new THREE.MeshBasicMaterial({ map: hookTex(), fog: false, alphaTest: 0.5 });
     let b = this.bolts.find(q => !q.on && q.kind === kind);
-    if (!b) { b = { kind, m: new THREE.Mesh(this.boltGeo, kind === 'bolt' ? this.boltMat : kind === 'glob' ? this.globMat : this.packetMats[kind]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
+    if (!b) { b = { kind, m: new THREE.Mesh(this.boltGeo, kind === 'bolt' ? this.boltMat : kind === 'glob' ? this.globMat : kind === 'hook' ? this.hookMat : this.packetMats[kind]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), on: false, t: 0 }; b.m.renderOrder = 3; this.scene.add(b.m); this.bolts.push(b); }
     b.on = true; b.t = 0; b.m.visible = true; b.m.scale.setScalar(1);
     return b;
   }
@@ -423,12 +516,12 @@ export class Enemies {
       }
       if (wt < step || b.t > b.life) {
         b.pos.addScaledVector(V2, wt); this.fx.sparks(b.pos, NRM, b.kind === 'glob' ? 16 : 12, b.color, 3, 0.35);
-        b.kind === 'glob' ? this.sound.globHit(b.pos.x, b.pos.z) : b.kind === 'bolt' ? this.sound.boltHit(b.pos.x, b.pos.z) : this.sound.packetHit(b.pos.x, b.pos.z);
+        b.kind === 'glob' ? this.sound.globHit(b.pos.x, b.pos.z) : b.kind === 'bolt' ? this.sound.boltHit(b.pos.x, b.pos.z) : b.kind === 'hook' ? this.sound.hookHit(b.pos.x, b.pos.z) : this.sound.packetHit(b.pos.x, b.pos.z);
         b.on = false; b.m.visible = false; continue;
       }
       b.pos.addScaledVector(V2, step); b.vel.y -= b.g * dt;
       b.m.position.copy(b.pos); b.m.quaternion.copy(cam.quaternion);
-      b.m.rotation.z = b.kind === 'bolt' ? b.t * 9 : b.kind === 'glob' ? Math.sin(b.t * 14) * 0.3 : Math.round(b.t * 12) * Math.PI / 4;
+      b.m.rotation.z = b.kind === 'bolt' ? b.t * 9 : b.kind === 'glob' ? Math.sin(b.t * 14) * 0.3 : b.kind === 'hook' ? -b.t * 15 : Math.round(b.t * 12) * Math.PI / 4;
     }
   }
 
@@ -437,11 +530,11 @@ export class Enemies {
     for (const pr of this.pairs) this._tether(pr, cam, now);
     for (const e of this.list) {
       const m = e.m; m.position.set(e.x, e.y - (e.type === 'popup' ? (1 - e.rise) * e.T.sink : 0), e.z);
-      m.visible = (e.alive || e.deathT < GONE) && (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
+      m.visible = (e.alive || e.deathT < (e.type === 'boss' ? BOSS.gone : GONE)) && (e.type !== 'popup' || e.rise > 0.01) && this.level.canSee(cam.x, cam.z, e.x, e.z, e.sh.size * 0.6);
       if (!m.visible) continue;
       const view = Math.atan2(cam.x - e.x, cam.z - e.z); m.rotation.y = view;
       const rows = e.sh.rows; let row, col;
-      if (!e.alive) { const f = Math.min(3, Math.floor(e.deathT / 0.11)); row = e.sh.index.die[f]; col = 0; }
+      if (!e.alive) { const f = Math.min(3, Math.floor(e.deathT / (e.type === 'boss' ? BOSS.die : 0.11))); row = e.sh.index.die[f]; col = 0; }
       else {
         let rel = view - e.yaw; rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
         col = Math.round(rel / (Math.PI / 4)) % 8;
@@ -449,6 +542,8 @@ export class Enemies {
         else if (e.type === 'popup') row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'fire' ? e.sh.index.fire[0] : e.sh.index.idle[0];
         else if (e.type === 'leak') row = e.state === 'attack' ? e.sh.index.attack[e.st > 0.22 ? 0 : 1] : e.state === 'spit' ? e.sh.index.spit[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
         else if (e.type === 'race') row = e.down ? e.sh.index.down[Math.floor(now * (e.downT < 1 ? 12 : 5)) & 1] : e.state === 'aim' ? e.sh.index.aim[0] : e.sh.index.fly[Math.floor(e.anim) % 2];
+        else if (e.type === 'boss') { const ix = e.sh.index, st = e.state; row = st === 'dormant' ? ix.idle[0] : st === 'roar' ? ix.roar[0] : st === 'windup' ? ix.windup[0] : st === 'swing' || st === 'recover' ? ix.swing[0]
+          : st === 'throwWind' ? ix.throwWind[0] : st === 'throw' ? ix.throw[0] : st === 'slamWind' ? ix.slamWind[0] : st === 'slam' ? ix.slam[0] : Math.hypot(e.vx, e.vz) < 0.2 ? ix.idle[0] : ix.walk[Math.floor(e.anim) % 4]; }
         else row = e.state === 'aim' ? e.sh.index.aim[0] : e.state === 'leap' ? e.sh.index.leap[0] : e.state === 'strike' ? e.sh.index.strike[0] : e.sh.index.walk[Math.floor(e.anim) % 4];
       }
       setFrame(m, 8, rows, col, row);
@@ -480,6 +575,7 @@ export class Enemies {
   center(e, out) { return out.set(e.x, e.y + (e.hy ?? e.T.hitY), e.z); }
   damage(e, amt, dir) {
     if (!e.alive || e.down) return false;
+    if (e.type === 'boss' && !e.awake) { this.sound.hit(e.x, e.z); return false; }       // asleep on his dais, he shrugs it off
     e.hp -= amt; e.flash = 0.08; this.wake(e);
     if (e.type === 'race' && e.hp <= 0) {           // both twins down inside the window: they're gone for good
       if (e.mate.alive && e.mate.down) { this.kill(e.mate); this.kill(e); return true; }
@@ -505,6 +601,8 @@ export class Enemies {
       e.down = false;
       this.fx.burst(c, e.y, 14, [0xdfe5ee, 0x23272e, e.twin ? 0xffb040 : 0x3fd0e4, 0x8a939f], 0.9); this.fx.sparks(c, UP, 30, e.twin ? 0xffb040 : 0x3fd0e4, 4, 0.5);
       this.sound.raceDie(e.x, e.z);
+    } else if (e.type === 'boss') {
+      this.fx.sparks(c, UP, 50, 0xffffff, 5, 0.6); this.onShake(0.6); this.sound.bossDie(e.x, e.z);
     } else if (e.type === 'leak') {
       const n = Math.round(lerp(10, 26, e.k));
       this.fx.burst(c, e.y, n, [0x4ccc68, 0x1d8434, 0xa6ffb5, 0x124a20, 0x1d4a2a], lerp(0.7, 1.4, e.k)); this.fx.sparks(c, UP, n * 2, 0x4ccc68, 4, 0.5);

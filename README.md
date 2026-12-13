@@ -2,7 +2,7 @@
 
 A retro first-person shooter for phones and browsers: real 3D levels with pixel textures and flat sprite enemies, in the spirit of the 90s classics. You're a coffee-fuelled commando clearing bugs out of a data centre on the night shift.
 
-**Status: Episode 1, Levels 1 to 4 (Loading Dock, Server Hall, Cooling Plant, Network Core) playable.** Five levels are planned; Level 5, the Legacy Vault and its boss, comes next.
+**Status: Episode 1, all five levels (Loading Dock, Server Hall, Cooling Plant, Network Core, Cold Storage) playable,** ending with a boss fight. The ending is a first pass and will be refined.
 
 **Play it in your browser:** https://the-caffeinated-coder.github.io/caffeine-commando/ (the landing page in `site/`, with the game from `web/` under `/play/`, published by `.github/workflows/pages.yml`).
 
@@ -63,3 +63,11 @@ A star network: the core atrium, a 9 m hall around a glowing column of fibre, is
 - Code: MIT, © 2026 Charles Kase (see `LICENSE`).
 - three.js: MIT (`web/vendor/three/LICENSE`).
 - Press Start 2P font: SIL Open Font License 1.1 (`web/fonts/OFL-PressStart2P.txt`).
+
+## Level 5: Cold Storage
+
+The boss level. The lift ride down gets darker floor by floor, then a short run through a slaughterhouse: server racks hanging on meat hooks, a red gutter across the kill floor, a cold room, and one red badge door. 20 bugs on Regular (14 on Decaf, 28 on Espresso), The Grinder and Dark Roast to pick up again if you start here, two ambushes, two secrets and a 4:00 par.
+
+Then the stairs go down into the arena and the gate drops behind you. **The Code Breaker** is a very tall butcher with a cracked CRT for a head, one red eye on the screen and a cleaver for a hand. He's slow and tough: up close he winds up and swings the cleaver, at range he throws a hook you can sidestep, and at half health he gets angry, moves faster and slams the floor with a shockwave. No helpers: just you and him. When he's down the lights come up and the lift takes you up to the sunrise.
+
+**Gore** is off by default; with it off the red on the floor is coolant and the hooks hold gutted servers. Turn it on from the pause menu for blood and carcasses.

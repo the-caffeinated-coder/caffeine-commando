@@ -7,16 +7,17 @@ import { TEX_SCALE, BOTTOM_ANCHORED } from './textures.js';
 export const STEP = 0.45;                 // highest ledge you can walk up
 const WALL = 0, FLOOR = 1, DOOR = 2;
 const WALLCELL = { k: WALL, tex: 'wallSteel', floor: 0, ceil: 0 };
-// doors: D opens on approach; R / U / Y need the red / blue / yellow badge; S is a secret you push; A / a / b open from a trigger.
+// doors: D opens on approach; R / U / Y need the red / blue / yellow badge; S is a secret you push; A / a / b open from a trigger;
+// X and G are opened and closed by the level's script (Level 5: the descent lift's gate, the arena gate).
 // A level can retexture any type with def.doorTex (e.g. an ambush door that matches its wall).
 // A level's own walls and zones win over these letters (Level 2 uses Y as a wall).
-const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', Y: 'doorYellow', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice', b: 'wallOffice' };
+const DOOR_TEX = { D: 'door', R: 'doorRed', U: 'doorBlue', Y: 'doorYellow', S: 'wallCrack', A: 'wallOffice', a: 'wallOffice', b: 'wallOffice', X: 'liftGate', G: 'gateCrypt' };
 const BADGE = { R: 'red', U: 'blue', Y: 'yellow' };
 // thing letters -> [enemy type, lowest difficulty it appears on]  (0 decaf, 1 regular, 2 espresso)
 const SPAWN = { g: ['glitch', 0], G: ['glitch', 1], q: ['glitch', 2], w: ['crawler', 0], W: ['crawler', 1], X: ['crawler', 2], o: ['popup', 0], O: ['popup', 1], Q: ['popup', 2],
-  l: ['leak', 0], L: ['leak', 1], J: ['leak', 2], c: ['race', 0], C: ['race', 1], K: ['race', 2] };   // each race letter is a pair of twins
+  l: ['leak', 0], L: ['leak', 1], J: ['leak', 2], c: ['race', 0], C: ['race', 1], K: ['race', 2], V: ['boss', 0] };   // each race letter is a pair of twins; V is the Code Breaker
 // liquids that flow: texture -> metres of scroll per second along x (both Level 3 channels run east-west)
-const FLOW = { coolant: 0.3, water: 0.08 };
+const FLOW = { coolant: 0.3, water: 0.08, gutter: 0.45 };
 const AMB_TINT = [0.82, 0.9, 1.0];
 const SIDES = [                            // [dx, dz, BL(x,z), BR(x,z), u axis sign]
   [0, -1, [0, 0], [1, 0]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]], [1, 0, [1, 0], [1, 1]]
@@ -39,12 +40,14 @@ export class Level {
     this._setupDoors();
     this.lights = def.lights.map(([x, y, z, r, i, col, fixture]) => ({ x, y, z, r, i, c: new THREE.Color(col), fixture }));
     this.group = new THREE.Group(); scene.add(this.group);
-    this.materials = [];
+    this.materials = []; this.texMats = [];       // texMats: [material, texture key], so GORE can swap textures in place
+    this.dim = 1; this.shaft = 0;                 // dim: a light level over the whole level (the descent, the lights coming up); shaft: the lift's speed (m/s, down < 0)
     this._build();
     this._things();
     this._secrets();
     this.flow = new Int16Array(W * H); this.flowSrc = -1; this.q = new Int32Array(W * H);
-    this.onMessage = () => {}; this.onSecret = () => {}; this.onExit = () => {}; this.onDoor = () => {}; this.onTeleport = () => {}; this.onCycle = () => {};
+    this.onMessage = () => {}; this.onSecret = () => {}; this.onExit = () => {}; this.onDoor = () => {}; this.onTeleport = () => {}; this.onCycle = () => {}; this.onArena = () => {};
+    this.arenaOn = false;
     this.exited = false; this.time = 0; this.teleLock = false;
     // zones that cycle on and off (the firewall): their cells' centre, and whether they're live now
     this.cycles = [];
@@ -82,13 +85,15 @@ export class Level {
       this.doors.push(g);
     }
   }
-  openDoors(type) { for (const g of this.doors) if (g.type === type) { g.target = 1; this.onDoor(g); } }
+  openDoors(type) { for (const g of this.doors) if (g.type === type) { g.target = 1; g.closing = false; this.onDoor(g); } }
+  closeDoors(type) { for (const g of this.doors) if (g.type === type) { g.target = 0; g.closing = true; } }      // it drops shut and stays shut
   tryOpenFor(c, who) {                     // enemies open plain doors when they reach them
     if (c.k === DOOR && c.door.type === 'D' && c.door.target === 0) { c.door.target = 1; this.onDoor(c.door); }
   }
 
   updateDoors(dt, player) {
     for (const g of this.doors) {
+      if (g.closing) { if (g.rise > 0) { g.rise = Math.max(0, g.rise - dt * 3.2); for (const s of g.slabs) s.position.y = g.rise; } continue; }
       if (g.target === 0 && player) {
         let near = 1e9, nc = null;
         for (const d of g.cells) { const dd = Math.hypot(d.x + 0.5 - player.x, d.z + 0.5 - player.z); if (dd < near) { near = dd; nc = d; } }
@@ -145,7 +150,7 @@ export class Level {
   spriteLight(x, z) {
     const c = this.at(x, z);
     if (!c.sl) { const o = [0, 0, 0]; this.light(c.x + 0.5, c.floor + 1.0, c.z + 0.5, o); c.sl = Math.min(1.25, Math.max(0.3, 0.3 * o[0] + 0.59 * o[1] + 0.11 * o[2] + 0.08)); }   // sprites never sink into pure black
-    return c.sl;
+    return c.sl * this.dim;
   }
 
   // ---------------------------------------------------------------- geometry
@@ -201,18 +206,20 @@ export class Level {
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.idx);
       const m = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true, fog: key !== 'skyNight' });
-      this.materials.push(m); this.matByKey[key] = m; this.group.add(new THREE.Mesh(g, m));
-      if (FLOW[key]) (this.flows || (this.flows = [])).push([this.tex[key], FLOW[key] / (TEX_SCALE[key] || [2])[0]]);
+      this.materials.push(m); this.matByKey[key] = m; this.texMats.push([m, key]); this.group.add(new THREE.Mesh(g, m));
+      if (FLOW[key]) (this.flows || (this.flows = [])).push([key, FLOW[key] / (TEX_SCALE[key] || [2])[0]]);
     }
     this._buildDoors();
     this._buildFixtures();
+    const gate = this.def.arena && this.def.arena.gate;          // the arena gate starts open
+    for (const g of this.doors) if (g.type === gate) { g.rise = g.h; g.target = 1; for (const s of g.slabs) s.position.y = g.h; }
   }
 
   _buildDoors() {
     const lit = [0, 0, 0];
     for (const g of this.doors) {
       const key = (this.def.doorTex || {})[g.type] || DOOR_TEX[g.type], mat = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true });
-      this.materials.push(mat);
+      this.materials.push(mat); this.texMats.push([mat, key]);
       g.cells.forEach((d, i) => {
         const h = d.ceil - d.floor, T = 0.22;
         const geo = new THREE.BoxGeometry(d.axis === 'x' ? 1 : T, h, d.axis === 'x' ? T : 1);
@@ -243,12 +250,15 @@ export class Level {
       this.group.add(new THREE.Mesh(mergeGeometries(list, false), mat));
     }
   }
-  setFlash(k) { for (const m of this.materials) m.color.setScalar((m.userData.base ?? 1) * (1 + k)); }
+  setFlash(k) { for (const m of this.materials) m.color.setScalar((m.userData.base ?? 1) * (1 + k) * this.dim); }
+  // GORE: swap every surface's texture for the one under the same key in tex (main.js hands in the gore or clean set)
+  retexture(tex) { this.tex = tex; for (const [m, key] of this.texMats) { m.map = tex[key]; m.needsUpdate = true; } }
   // flowing liquids scroll their texture (the textures are shared, so only liquids may do this);
   // cycling zones (the firewall) go live for cycle[0] s, then rest for cycle[1] s, blinking just before they go live
   animate(dt) {
     this.time += dt;
-    if (this.flows) for (const [t, v] of this.flows) t.offset.x = (t.offset.x - v * dt) % 1;
+    if (this.flows) for (const [k, v] of this.flows) { const t = this.tex[k]; t.offset.x = (t.offset.x - v * dt) % 1; }
+    if (this.shaft && this.tex.wallShaft) { const t = this.tex.wallShaft; t.offset.y = (t.offset.y + this.shaft * dt / 2) % 1; }   // the shaft going past the lift
     for (const cy of this.cycles) {
       const [on, off] = cy.zn.cycle, ph = this.time % (on + off), live = ph < on;
       if (live && !cy.on) this.onCycle(cy);
@@ -286,6 +296,7 @@ export class Level {
     const c = this.at(player.x, player.z);
     if (c.secretArea && !c.secretArea.found) { c.secretArea.found = true; this.onSecret(); }
     if (c.zone && c.zone.exit && !this.exited) { this.exited = true; this.onExit(); }
+    if (c.zone && c.zone.arena && !this.arenaOn) { this.arenaOn = true; this.onArena(); }
     // router pads: step on one and you're sent to its destination [x, z, facing] (never another pad)
     if (c.zone && c.zone.tele) { if (!this.teleLock) { this.teleLock = true; this.onTeleport(c.zone.tele, c); } }
     else this.teleLock = false;

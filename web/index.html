@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Caffeine Commando</title>
-<meta name="claude:search" content="A retro first-person shooter in the style of 90s classics: 3D levels with pixel textures and flat sprite enemies. Clear chrome bugs, spider mechs, pop-up error dialogs, growing memory leaks and twin race conditions out of a loading dock, a server hall, a cooling plant and a network core, find the access badges, a coffee-themed shotgun, a rotary bean grinder and a coffee-pod launcher, and reach the exit lift. Plays with touch or keyboard and mouse.">
+<meta name="claude:search" content="A retro first-person shooter in the style of 90s classics: 3D levels with pixel textures and flat sprite enemies. Clear chrome bugs, spider mechs, pop-up error dialogs and twin race conditions out of a loading dock, a server hall, a cooling plant and a network core, find the access badges, a coffee-themed shotgun, a rotary bean grinder and a coffee-pod launcher, then ride down to cold storage and face the Code Breaker. Plays with touch or keyboard and mouse.">
 <link rel="icon" href="data:,">
 <!-- Caffeine Commando · MIT License · (c) 2026 Charles Kase · three.js r187 (MIT) · Press Start 2P font (OFL) -->
 <style>
@@ -30,6 +30,10 @@ body{font-family:'PS2P',monospace;color:var(--ink);-webkit-font-smoothing:none}
 #h-fire.on{background:rgba(220,43,43,.55);color:var(--amber)}
 #h-wname{font-size:8px;color:var(--cream);margin-bottom:6px}
 #h-top{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);font-size:10px;color:var(--cream)}
+#h-boss{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 20px);transform:translateX(-50%);font-size:8px;color:var(--red);text-align:center;display:none}
+#h-boss.on{display:block}
+#h-boss i{display:block;margin:6px auto 0;width:min(300px,44vw);height:8px;background:#1a1d22;border:2px solid #000;box-shadow:0 0 0 1px #4a515c}
+#h-bossbar{display:block;height:100%;width:100%;background:repeating-linear-gradient(90deg,#dc2b2b 0 6px,#a11a1a 6px 8px)}
 #h-badges{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:6px}
 .badge{display:block;width:14px;height:20px;border:2px solid #000;background:linear-gradient(#eceff2 0 30%,#dc2b2b 30% 60%,#eceff2 60%)}
 .badge.blue{background:linear-gradient(#eceff2 0 30%,#3fd0e4 30% 60%,#eceff2 60%)}
@@ -54,6 +58,9 @@ button.off{opacity:.45}
 #toast.on{opacity:1}
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;background:rgba(0,0,0,.55)}
 #overlay.hide{display:none}
+#overlay.solid{background:#000}
+.sun{display:block;width:min(560px,86vw);max-height:46vh;object-fit:contain;image-rendering:pixelated;margin:0 auto 18px;box-shadow:0 0 0 2px #000,0 0 0 4px #3f2816}
+.endtext{font-size:10px;line-height:2.1;color:var(--ink);max-width:56ch;margin:0 auto 22px;text-align:left;white-space:pre-wrap;min-height:16em;cursor:pointer}
 #ov{padding:16px;max-width:94vw;max-height:94vh;overflow:auto}
 .logo{font-size:clamp(22px,5.4vw,52px);line-height:1.15;color:var(--amber);text-shadow:4px 4px 0 #3f2816,8px 8px 0 #000}
 .logo b{display:block;color:var(--cream);font-weight:normal}
@@ -71,7 +78,7 @@ button.off{opacity:.45}
 @keyframes in{to{opacity:1}}
 .note{font-size:8px;color:var(--dim);line-height:1.9;max-width:44ch;margin:0 auto 18px}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-@media (max-height:430px){.logo{font-size:clamp(18px,8vh,34px)}.sub{margin:10px 0 12px}.menu{gap:6px}.menu button{padding:8px 12px;font-size:10px}.keys{display:none}.big{font-size:18px}}
+@media (max-height:430px){.sun{max-height:40vh;margin-bottom:10px}.endtext{font-size:8px;line-height:1.9;min-height:13em;margin-bottom:12px}.logo{font-size:clamp(18px,8vh,34px)}.sub{margin:10px 0 12px}.menu{gap:6px}.menu button{padding:8px 12px;font-size:10px}.keys{display:none}.big{font-size:18px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.tally span{opacity:1}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
@@ -82,6 +89,7 @@ button.off{opacity:.45}
   <div id="h-left" class="sh"><div class="lbl">COFFEE</div><div id="h-hp" class="big">100</div><div class="bar"><i id="h-hpbar"></i></div></div>
   <div id="h-right" class="sh"><div id="h-wname">SINGLE SHOT</div><div id="h-ammo" class="big">--</div></div>
   <div id="h-top" class="sh"><span id="h-kills">BUGS 0/0</span></div>
+  <div id="h-boss" class="sh">THE CODE BREAKER<i><b id="h-bossbar"></b></i></div>
   <div id="h-badges"></div>
   <div id="h-msgs" class="sh"></div>
   <div id="h-cross"></div>
