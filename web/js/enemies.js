@@ -20,6 +20,11 @@ const BOLT = { speed: 9.5, dmg: 9, life: 5 };
 const GLOB = { speed: 8, g: 14, life: 4 };
 const RACE = { window: [4, 3, 2.2], radius: [7, 6.5, 6], spread: 0.12, dash: 9.5 };
 const PACKET = { speed: 15, dmg: 4, life: 3 };
+// PACE scales how fast every bug moves: walking and chasing, the twins' dash and the Crawler's leap
+// (12-12: three quarters of the original speeds; projectiles are unchanged).
+export const PACE = 0.75;
+for (const T of [...Object.values(TYPES), LEAK]) T.speed *= PACE;
+RACE.dash *= PACE;
 // tiny pixel textures for the Pop-up's floor hatch and its error bolt
 function pixTex(w, h, paint) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g);
@@ -222,7 +227,7 @@ export class Enemies {
           let tx = p.x + p.vx * 0.2, tz = p.z + p.vz * 0.2;
           if (L.at(tx, tz).k === 0) { tx = p.x; tz = p.z; }
           Object.assign(e, { fx0: e.x, fz0: e.z, fy0: e.y, fx1: tx, fz1: tz, fy1: L.at(tx, tz).floor, dist: Math.hypot(tx - e.x, tz - e.z), state: 'leap' });
-          e.dur = Math.min(0.8, Math.max(0.42, e.dist / 11)); e.st = e.dur;
+          e.dur = Math.min(0.8, Math.max(0.42, e.dist / 11)) / PACE; e.st = e.dur;
         }
         break;
       case 'leap': {

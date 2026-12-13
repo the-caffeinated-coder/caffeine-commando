@@ -18,6 +18,7 @@ const PICKUP = {
   E: { label: 'SLEEVE OF PODS +10', ok: p => p.ammo.pods < p.maxAmmo.pods, give: p => { p.ammo.pods = Math.min(p.maxAmmo.pods, p.ammo.pods + 10); } }
 };
 const SOLID = { m: 0.42, d: 0.34 };             // decorations you can't walk through: radius
+export const REACH = 1.4;                       // you take an item within this distance (12-12: was 0.8), if no wall is in the way
 
 export class Things {
   constructor({ scene, level, sheets, sound }) {
@@ -52,7 +53,7 @@ export class Things {
       it.m.material.color.setScalar(this.level.spriteLight(it.x, it.z) * (it.deco ? 1 : 1.25) * (1 + flash));
       if (it.deco || !player.alive) continue;
       const P = PICKUP[it.k];
-      if (Math.hypot(player.x - it.x, player.z - it.z) < 0.8 && Math.abs(player.y - it.y) < 1.0 && P.ok(player)) {
+      if (Math.hypot(player.x - it.x, player.z - it.z) < REACH && Math.abs(player.y - it.y) < 1.0 && P.ok(player) && this.level._vis(player.x, player.z, it.x, it.z)) {
         P.give(player); this.scene.remove(it.m); this.items.splice(i, 1);
         P.weapon ? this.sound.weapon() : this.sound.pickup();
         this.onPickup(it.k, P.label);

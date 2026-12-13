@@ -250,7 +250,10 @@ with sync_playwright() as pw:
     check('touch: AUTO turns auto-fire on', js(page, 'c.player.autoFire') is True)
     clear(page); js(page, 'c.freeze(false)'); js(page, 'c.player.hp = 9999'); js(page, "c.player.giveWeapon('grinder')"); js(page, 'c.player.ammo.grounds = 200'); js(page, 'c.sim(0.5)')
     js(page, 'c.tp(31.5, 42.0, a)', NORTH); js(page, 'c.player.pitch = 0.0')
-    pair(page, 31.5, 37.5, True); js(page, 'c.sim(6.0)')
+    pair(page, 31.5, 37.5, True)           # a standing, never-turning auto-fire turret: allow 12 s, since the second twin must circle into the cone (40/40 within 12 s on 12-12)
+    for _ in range(48):
+        js(page, 'c.sim(0.25)')
+        if not js(page, 'window.__pr.a.alive') and not js(page, 'window.__pr.b.alive'): break
     check('tablet: auto-fire with The Grinder clears a Race Condition pair', not js(page, 'window.__pr.a.alive') and not js(page, 'window.__pr.b.alive'),
           (js(page, 'window.__pr.a.hp'), js(page, 'window.__pr.a.down'), js(page, 'window.__pr.b.hp'), js(page, 'window.__pr.b.down')))
     js(page, 'c.tp(10.0, 38.0, -0.4)'); js(page, 'c.freeze(true)'); page.wait_for_timeout(1200)
