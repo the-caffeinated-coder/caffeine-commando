@@ -17,7 +17,7 @@ import LEVEL2 from './levels/level2.js';
 import LEVEL3 from './levels/level3.js';
 import LEVEL4 from './levels/level4.js';
 import LEVEL5 from './levels/level5.js';
-import { paintSunrise, END_TEXT } from './ending.js';
+import { paintSunrise, endFor } from './ending.js';
 
 const LEVELS = [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5];
 const FOG = [0x020203, 6, 42];                    // the default fog; a level can set its own (def.fog)
@@ -226,11 +226,16 @@ function boot() {
       <div class="note">EPISODE 1, ALL FIVE FLOORS, ON ${DIFFS[diff].name}.</div><div class="row"><button data-a="endtext">CONTINUE</button></div>`, true);
     paintSunrise($('sun'));
   }
-  function showEndText() {
-    hud.overlay(`<div id="endtext" class="endtext"></div><div class="row"><button data-a="title">TITLE</button></div>`, true);
-    const el = $('endtext'); let n = 0; clearInterval(typer);
-    const done = () => { clearInterval(typer); el.textContent = END_TEXT; };
-    typer = setInterval(() => { if (!el.isConnected) { clearInterval(typer); return; } n += 2; el.textContent = END_TEXT.slice(0, n); if (END_TEXT[n] !== ' ') sound.typeKey(); if (n >= END_TEXT.length) done(); }, 45);
+  // typed out a few letters at a time; a tap shows it all. Espresso's has a stinger that shows once the text is done.
+  function showEndText(d = diff) {
+    const E = endFor(d);
+    hud.overlay(`<div id="endtext" class="endtext"></div><div id="stinger" class="stinger"></div><div class="row"><button data-a="title">TITLE</button></div>`, true);
+    const el = $('endtext'), st = $('stinger'); let n = 0; clearInterval(typer);
+    const done = () => {
+      clearInterval(typer); el.textContent = E.text;
+      if (E.stinger && !st.textContent) setTimeout(() => { if (st.isConnected) { st.textContent = E.stinger; st.classList.add('on'); sound.flicker(); } }, 900);
+    };
+    typer = setInterval(() => { if (!el.isConnected) { clearInterval(typer); return; } n += 3; el.textContent = E.text.slice(0, n); if (E.text[n] !== ' ') sound.typeKey(); if (n >= E.text.length) done(); }, 45);
     el.addEventListener('click', done);
   }
   $('ov').addEventListener('click', e => {
@@ -352,7 +357,7 @@ function boot() {
   if (DEBUG) window.__cc = {
     get state() { return state; }, get level() { return level; }, get enemies() { return enemies; }, get things() { return things; }, get time() { return levelTime; },
     get descent() { return descent; }, get lightsUp() { return lightsUp; }, get gore() { return gore; }, get whiteOut() { return whiteOut; },
-    player, gfx, hud, input, roast, startLevel, pause, resume, setGore, tex: texSets,
+    player, gfx, hud, input, roast, startLevel, pause, resume, setGore, tex: texSets, endText: d => { state = 'end'; showEndText(d); },
     sim: sec => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) logic(1 / 60, performance.now() / 1000 + i / 60); },
     freeze: v => { enemies.frozen = v; }, hold: v => { held = v; }, info: () => ({ ...gfx.renderer.info.render }),
     tp: (x, z, yaw = player.yaw) => { player.x = x; player.z = z; player.yaw = yaw; player.y = level.groundAt(x, z, 0.32, 99); player.camY = player.y + 1.6; player.vx = player.vz = 0; }

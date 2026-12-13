@@ -175,8 +175,15 @@ with sync_playwright() as pw:
     page.screenshot(path=f'{out}/14-sunrise.png')
     page.click('text=CONTINUE'); page.wait_for_timeout(600); page.click('#endtext'); page.wait_for_timeout(100)
     et = page.inner_text('#endtext')
-    check('then the end text, in full', et.startswith('FOUR FLOORS OF BUGS.') and 'HR SAYS HALF A REST.' in et and et.rstrip().endswith('YOUR NEXT SHIFT STARTS IN NINE HOURS.'), et[-60:])
+    check('then the end text, in full, in sentence case', et.startswith('Four floors of bugs.') and 'You beat them all with kitchen appliances.' in et and 'The changelog will say "Minor fixes."' in et
+          and 'HR says half a rest.' in et and et.rstrip().endswith('Your next shift starts in nine hours.') and not page.inner_text('#stinger'), et[-60:])
     page.screenshot(path=f'{out}/15-end-text.png')
+    js(page, 'c.endText(2)'); page.wait_for_timeout(300); page.click('#endtext'); page.wait_for_timeout(1300)
+    et = page.inner_text('#endtext')
+    check('Espresso has its own end text, and a stinger', 'You took it espresso' in et and '"Major fixes."' in et and 'HR says a whole rest.' in et
+          and 'a small red light blinks on' in page.inner_text('#stinger'), et[:50])
+    page.screenshot(path=f'{out}/15b-end-text-espresso.png')
+    js(page, 'c.endText(1)'); page.wait_for_timeout(200)
     page.click('text=TITLE'); page.wait_for_timeout(300)
     check('and back to the title', js(page, 'c.state') == 'title' and 'NEW GAME' in page.inner_text('#ov'))
 

@@ -15,13 +15,14 @@ const TYPES = {
   // or the first reboots at full health. They hover (the sprite carries the height) and fire packets.
   race:    { hp: 9,  r: 0.3,  height: 1.5, speed: 4.4, eye: 1.0, hitY: 0.95, hitR: 0.4 },
   // the Code Breaker (Level 5): big, slow and tough. His HP is set by difficulty (BOSS.hp); this one is Regular's.
-  boss:    { hp: 900, r: 0.8, height: 3.0, speed: 2.4, eye: 2.75, hitY: 1.85, hitR: 1.1 }
+  boss:    { hp: 450, r: 0.8, height: 3.0, speed: 2.4, eye: 2.75, hitY: 1.85, hitR: 1.1 }
 };
 // The Code Breaker's numbers, [decaf, regular, espresso] where there are three. He sleeps on his dais until you're in
 // the arena (and shrugs off anything before that). Two attacks: a cleaver swing up close with a clear wind-up, and a
 // hook thrown at range that you can sidestep. At half health he gets angry: he moves and recovers faster and adds a
 // floor slam whose shockwave hurts everyone within slamR. That's the only change.
-const BOSS = { hp: [600, 900, 1250], rage: 1.45, reach: 2.9, wind: [0.85, 0.75, 0.65], cleave: [16, 24, 32],
+const BOSS = { hp: [300, 450, 650],              // 12-12: halved from 600 / 900 / 1250 (Charles: too much health even on Decaf)
+  rage: 1.45, reach: 2.9, wind: [0.85, 0.75, 0.65], cleave: [16, 24, 32],
   hook: { speed: 12, dmg: [8, 12, 16], life: 3.5 }, slamR: 6.5, slam: [18, 26, 34], die: 0.45, gone: 2.3 };
 const LEAK = { hp: 40, r: 0.62, height: 1.1, speed: 1.4, eye: 0.85, hitY: 0.62, hitR: 0.8, s0: 0.55, s1: 1.4, grow: [55, 42, 32] };
 const BOLT = { speed: 9.5, dmg: 9, life: 5 };
