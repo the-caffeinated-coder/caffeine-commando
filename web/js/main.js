@@ -226,7 +226,7 @@ function boot() {
       <div class="note">EPISODE 1, ALL FIVE FLOORS, ON ${DIFFS[diff].name}.</div><div class="row"><button data-a="endtext">CONTINUE</button></div>`, true);
     paintSunrise($('sun'));
   }
-  // typed out a few letters at a time; a tap shows it all. Espresso's has a stinger that shows once the text is done.
+  // typed out a few letters at a time; a tap shows it all. Each difficulty has its own stinger, which shows once the text is done.
   function showEndText(d = diff) {
     const E = endFor(d);
     hud.overlay(`<div id="endtext" class="endtext"></div><div id="stinger" class="stinger"></div><div class="row"><button data-a="title">TITLE</button></div>`, true);

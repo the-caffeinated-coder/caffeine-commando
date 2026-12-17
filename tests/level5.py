@@ -177,15 +177,22 @@ with sync_playwright() as pw:
     et = page.inner_text('#endtext')
     check('then the end text, in full, in sentence case', et.startswith('Four floors of bugs.') and 'You beat them all with kitchen appliances.' in et and 'The changelog will say "Minor fixes."' in et
           and 'HR says half a rest.' in et and et.rstrip().endswith('Your next shift starts in nine hours.') and not page.inner_text('#stinger'), et[-60:])
-    page.screenshot(path=f'{out}/15-end-text.png')
+    page.wait_for_timeout(1200); st1 = page.inner_text('#stinger')
+    check('then, on Regular, the red line: closer to the real ending', st1.startswith('You wake up, as if from a bad dream.') and 'closer to the real ending' in st1, st1)
+    page.wait_for_timeout(3000); page.screenshot(path=f'{out}/15-end-text.png')
+    js(page, 'c.endText(0)'); page.wait_for_timeout(300); page.click('#endtext'); page.wait_for_timeout(1300)
+    st0 = page.inner_text('#stinger')
+    check('Decaf has the same text and its own red line: raise the difficulty for the real ending', page.inner_text('#endtext') == et and st0.startswith('You wake up, as if from a bad dream.') and 'increase the difficulty for the real ending' in st0 and st0 != st1, st0)
+    page.wait_for_timeout(3000); page.screenshot(path=f'{out}/15a-end-text-decaf.png')
     js(page, 'c.endText(2)'); page.wait_for_timeout(300); page.click('#endtext'); page.wait_for_timeout(1300)
     et = page.inner_text('#endtext')
     check('Espresso has its own end text, and a stinger', 'You took it espresso' in et and '"Major fixes."' in et and 'HR says a whole rest.' in et
           and 'a small red light blinks on' in page.inner_text('#stinger'), et[:50])
     page.screenshot(path=f'{out}/15b-end-text-espresso.png')
     js(page, 'c.endText(1)'); page.wait_for_timeout(200)
+    check('the corner buttons are out of the way of the end text', not page.is_visible('#btns'))
     page.click('text=TITLE'); page.wait_for_timeout(300)
-    check('and back to the title', js(page, 'c.state') == 'title' and 'NEW GAME' in page.inner_text('#ov'))
+    check('and back to the title', js(page, 'c.state') == 'title' and 'NEW GAME' in page.inner_text('#ov') and page.is_visible('#btns'))
 
     # GORE: swapped live from the pause menu; remembered
     start(page, 1); js(page, 'c.freeze(true)'); ride(page); js(page, 'c.tp(21.5, 46.0, a)', NORTH); js(page, 'c.player.pitch = 0.04')

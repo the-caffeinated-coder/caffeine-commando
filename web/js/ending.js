@@ -1,24 +1,27 @@
 // The end of Episode 1: a sunrise painted in code (palette only, no image files) and Charles's end text.
 import { P } from './palette.js';
 
-// The end text, typed out after the sunrise. Decaf and Regular get the first; Espresso gets its own, and a stinger
-// that shows once the text is done. Charles's lines (12-12) are kept word for word, in sentence case, with more around them.
+// The end text, typed out after the sunrise, then a stinger in red once it's done. Decaf and Regular share the text
+// but not the stinger: each says there's more to find on a harder setting (Charles, 12-16). Espresso has the real ending,
+// with its own text. Charles's lines (12-12) are kept word for word, in sentence case, with more around them.
+const SHIFT = [
+  'Four floors of bugs. One floor of meat hooks. One very tall man with a cleaver and a monitor for a face.',
+  '',
+  'You beat them all with kitchen appliances.',
+  '',
+  'The Glitches are squashed. Every Pop-up has been closed, unread. The Web Crawlers will never leap again. And under the building, a cracked screen shows one red dot, then nothing at all.',
+  '',
+  'Nobody will ever know. The changelog will say "Minor fixes."',
+  '',
+  'Upstairs, the day shift is badging in. Someone wants to know why the coffee machine is empty, why the French Press smells like smoke, and who left a grinder in the UPS room. You say nothing.',
+  '',
+  'You have earned a rest. HR says half a rest.',
+  '',
+  'Your next shift starts in nine hours.'
+].join('\n');
 export const END = {
-  normal: { text: [
-    'Four floors of bugs. One floor of meat hooks. One very tall man with a cleaver and a monitor for a face.',
-    '',
-    'You beat them all with kitchen appliances.',
-    '',
-    'The Glitches are squashed. Every Pop-up has been closed, unread. The Web Crawlers will never leap again. And under the building, a cracked screen shows one red dot, then nothing at all.',
-    '',
-    'Nobody will ever know. The changelog will say "Minor fixes."',
-    '',
-    'Upstairs, the day shift is badging in. Someone wants to know why the coffee machine is empty, why the French Press smells like smoke, and who left a grinder in the UPS room. You say nothing.',
-    '',
-    'You have earned a rest. HR says half a rest.',
-    '',
-    'Your next shift starts in nine hours.'
-  ].join('\n'), stinger: '' },
+  decaf: { text: SHIFT, stinger: 'You wake up, as if from a bad dream. Was this all real? Maybe you should increase the difficulty for the real ending.' },
+  regular: { text: SHIFT, stinger: 'You wake up, as if from a bad dream. This one felt a little more real. You are getting closer to the real ending.' },
   espresso: { text: [
     'Four floors of bugs, double strength. One floor of meat hooks. One very tall man with a cleaver, a monitor for a face and a very bad attitude about both.',
     '',
@@ -33,7 +36,7 @@ export const END = {
     'Your next shift starts in nine hours. You will be early.'
   ].join('\n'), stinger: 'Down in cold storage, on a shelf of forgotten backups, a small red light blinks on.' }
 };
-export const endFor = diff => diff >= 2 ? END.espresso : END.normal;
+export const endFor = diff => diff >= 2 ? END.espresso : diff === 1 ? END.regular : END.decaf;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // the data centre at dawn: sky bands dithered into each other, the sun on the horizon, the building, the cooling

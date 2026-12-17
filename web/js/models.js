@@ -585,29 +585,28 @@ export function hangingModels(M) {
 
 // ------------------------------------------------------------------ the Code Breaker: Level 5's boss
 // A butcher about 3 m tall with a cracked CRT for a head, one red eye on the screen, a cleaver for a right hand
-// and a hook on a chain in his left. The apron's stains are grime with GORE OFF and blood with GORE ON.
+// and a hook on a chain in his left. The apron is clean with GORE OFF and bloody with GORE ON.
 export const BOSS = { HIP: 1.28, THIGH: 0.56, SHIN: 0.56 };
 export function bossRig(M, gore) {
   const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = BOSS.HIP; root.add(hips);
-  const stain = gore ? M.blood : M.grime;
-  mesh(new RoundedBoxGeometry(0.66, 0.34, 0.44, 2, 0.08), M.rubber, hips).position.y = -0.04;
+  mesh(new RoundedBoxGeometry(0.66, 0.34, 0.44, 2, 0.08), M.suit, hips).position.y = -0.04;
   const legs = [-1, 1].map(s => {
     const thigh = new THREE.Group(); thigh.position.set(s * 0.2, -0.1, 0); hips.add(thigh);
-    mesh(new THREE.CylinderGeometry(0.18, 0.15, BOSS.THIGH, 12), M.rubber, thigh).position.y = -BOSS.THIGH / 2;
+    mesh(new THREE.CylinderGeometry(0.18, 0.15, BOSS.THIGH, 12), M.suit, thigh).position.y = -BOSS.THIGH / 2;
     const shin = new THREE.Group(); shin.position.y = -BOSS.THIGH; thigh.add(shin);
-    mesh(new THREE.SphereGeometry(0.15, 10, 8), M.rubber, shin);
-    mesh(new THREE.CylinderGeometry(0.15, 0.12, BOSS.SHIN, 12), M.rubber, shin).position.y = -BOSS.SHIN / 2;
-    const boot = mesh(new RoundedBoxGeometry(0.3, 0.2, 0.46, 2, 0.06), M.graphite, shin); boot.position.set(0, -BOSS.SHIN - 0.02, 0.08);
+    mesh(new THREE.SphereGeometry(0.15, 10, 8), M.suit, shin);
+    mesh(new THREE.CylinderGeometry(0.15, 0.12, BOSS.SHIN, 12), M.suit, shin).position.y = -BOSS.SHIN / 2;
+    const boot = mesh(new RoundedBoxGeometry(0.3, 0.2, 0.46, 2, 0.06), M.suit, shin); boot.position.set(0, -BOSS.SHIN - 0.02, 0.08);
     return { thigh, shin, s };
   });
   const torso = new THREE.Group(); torso.position.y = 0.05; hips.add(torso);
-  const chest = mesh(new THREE.SphereGeometry(0.5, 20, 14), M.rubber, torso); chest.scale.set(1.3, 1.22, 0.86); chest.position.y = 0.56;
+  const chest = mesh(new THREE.SphereGeometry(0.5, 20, 14), M.suit, torso); chest.scale.set(1.3, 1.22, 0.86); chest.position.y = 0.56;
   mesh(new THREE.SphereGeometry(0.22, 12, 10), M.flesh, torso).position.set(0, 1.0, 0.18);                  // a bull neck
-  const apron = new THREE.Group(); apron.position.set(0, 0.62, 0.4); apron.rotation.x = -0.06; torso.add(apron);
+  const apron = new THREE.Group(); apron.position.set(0, 0.62, 0.45); apron.rotation.x = -0.06; torso.add(apron);
   mesh(new THREE.BoxGeometry(0.72, 1.3, 0.04), M.apron, apron).position.y = -0.26;
   for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(0.07, 0.62, 0.03), M.apron, torso); st.position.set(s * 0.3, 0.95, 0.2); st.rotation.set(-0.5, 0, s * 0.15); }
-  for (const [x, y, sx, sy] of [[-0.16, -0.05, 0.14, 0.2], [0.18, -0.45, 0.11, 0.26], [0.0, -0.72, 0.2, 0.14], [-0.22, -0.58, 0.07, 0.18], [0.14, 0.18, 0.08, 0.09]]) {
-    const p = mesh(new THREE.SphereGeometry(1, 8, 6), stain, apron); p.scale.set(sx, sy, 0.012); p.position.set(x, y, 0.024);
+  if (gore) for (const [x, y, sx, sy] of [[-0.16, -0.05, 0.14, 0.2], [0.18, -0.45, 0.11, 0.26], [0.0, -0.72, 0.2, 0.14], [-0.22, -0.58, 0.07, 0.18], [0.14, 0.18, 0.08, 0.09]]) {
+    const p = mesh(new THREE.SphereGeometry(1, 8, 6), M.blood, apron); p.scale.set(sx, sy, 0.012); p.position.set(x, y, 0.024);
   }
   for (let i = 0; i < 9; i++) {                                // a chain round the waist
     const a = -Math.PI * 0.85 + i * 0.21, l = mesh(new THREE.TorusGeometry(0.05, 0.014, 5, 10), M.steel, torso);
@@ -619,7 +618,7 @@ export function bossRig(M, gore) {
   mesh(new RoundedBoxGeometry(0.8, 0.66, 0.6, 2, 0.05), M.crt, head);
   const tube = mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.42, 4), M.crt, head); tube.rotation.set(Math.PI / 2, Math.PI / 4, 0); tube.position.z = -0.48;
   mesh(new THREE.BoxGeometry(0.68, 0.54, 0.02), M.graphite, head).position.z = 0.3;
-  const scr = mesh(new THREE.SphereGeometry(1.1, 18, 12, -0.27, 0.54, Math.PI / 2 - 0.23, 0.46), M.screen, head); scr.position.z = -0.775;
+  const scr = mesh(new THREE.SphereGeometry(1.1, 18, 12, Math.PI / 2 - 0.27, 0.54, Math.PI / 2 - 0.23, 0.46), M.screen, head); scr.position.z = -0.775;
   const face = new THREE.Group(); face.position.z = 0.33; head.add(face);
   for (const [x0, y0, x1, y1] of [[-0.27, 0.2, -0.1, 0.02], [-0.1, 0.02, -0.15, -0.15], [-0.1, 0.02, 0.07, -0.05], [0.07, -0.05, 0.25, -0.2], [0.07, -0.05, 0.12, 0.15]]) {
     const L = Math.hypot(x1 - x0, y1 - y0), c = mesh(new THREE.BoxGeometry(L, 0.016, 0.006), M.ePaper, face);
@@ -639,16 +638,16 @@ export function bossRig(M, gore) {
     mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.58, 10), M.flesh, sh).position.y = -0.29;
     const el = new THREE.Group(); el.position.y = -0.58; sh.add(el);
     mesh(new THREE.SphereGeometry(0.16, 10, 8), M.flesh, el);
-    mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.5, 10), M.rubber, el).position.y = -0.25;
+    mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.5, 10), M.suit, el).position.y = -0.25;
     const hd = new THREE.Group(); hd.position.y = -0.52; el.add(hd); hand(hd);
     return { sh, el, hd, s };
   };
   const L = arm(1, hd => {
-    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.rubber, hd);
+    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.suit, hd);
     chain(hd, M, -0.06, -0.36); const hk = new THREE.Group(); hk.scale.setScalar(1.8); hk.position.y = -0.36; hd.add(hk); sHook(hk, M, 0);
   });
   const R = arm(-1, hd => {
-    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.rubber, hd);
+    mesh(new THREE.SphereGeometry(0.16, 10, 8), M.suit, hd);
     mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M.wood, hd).position.y = -0.1;
     const blade = new THREE.Group(); blade.position.y = -0.2; hd.add(blade);         // the flat of the blade faces forward, its edge outward
     mesh(new THREE.BoxGeometry(0.5, 0.84, 0.04), M.steel, blade).position.set(-0.1, -0.42, 0.06);

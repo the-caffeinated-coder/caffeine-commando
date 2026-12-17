@@ -43,7 +43,7 @@ export function makeMaterials() {
     eYellow: new THREE.MeshBasicMaterial({ color: glow(0xffe04a, 1.4) }),
     // Level 5: the Code Breaker, the hooks and what hangs on them
     apron: new THREE.MeshStandardMaterial({ color: 0xa39c8c, roughness: 0.55, metalness: 0.05 }),
-    grime: new THREE.MeshStandardMaterial({ color: 0x3b2e24, roughness: 0.9, metalness: 0 }),
+    suit: new THREE.MeshStandardMaterial({ color: 0x141b26, roughness: 1, metalness: 0, envMapIntensity: 0 }),   // flat and cool, so the palette doesn't turn its shadows brown
     blood: new THREE.MeshStandardMaterial({ color: 0x6a0c10, roughness: 0.25, metalness: 0.1 }),
     flesh: new THREE.MeshStandardMaterial({ color: 0x8c9088, roughness: 0.7, metalness: 0.02 }),
     crt: new THREE.MeshStandardMaterial({ color: 0xb3a98f, roughness: 0.5, metalness: 0.05 }),

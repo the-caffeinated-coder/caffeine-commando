@@ -59,6 +59,7 @@ button.off{opacity:.45}
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;background:rgba(0,0,0,.55)}
 #overlay.hide{display:none}
 #overlay.solid{background:#000}
+body:has(#overlay.solid:not(.hide)) #btns{visibility:hidden}   /* the corner buttons would cover the end text on a phone */
 .sun{display:block;width:min(560px,86vw);max-height:46vh;object-fit:contain;image-rendering:pixelated;margin:0 auto 18px;box-shadow:0 0 0 2px #000,0 0 0 4px #3f2816}
 .endtext{font-size:10px;line-height:2;color:var(--ink);max-width:62ch;margin:0 auto 14px;text-align:left;white-space:pre-wrap;min-height:24em;cursor:pointer}
 .stinger{font-size:10px;line-height:1.9;color:var(--red);max-width:62ch;margin:0 auto 18px;text-align:left;min-height:2em;opacity:0}
