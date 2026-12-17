@@ -21,11 +21,11 @@ const SOLID = { m: 0.42, d: 0.34, k: 0.3, j: 0.3 };   // decorations you can't w
 export const REACH = 1.4;                       // you take an item within this distance (12-12: was 0.8), if no wall is in the way
 
 export class Things {
-  constructor({ scene, level, sheets, sound, gore = false }) {
+  constructor({ scene, level, sheets, sound }) {
     Object.assign(this, { scene, level, sound, sheets });
     this.items = []; this.solids = [];
     for (const it of level.items) {
-      const sh = (gore && sheets[it.k + 'Gore']) || sheets[it.k]; if (!sh) continue;
+      const sh = sheets[it.k]; if (!sh) continue;
       const m = spriteMesh(sh.tex, sh.size, sh.anchor); setFrame(m, sh.cols, 1, sh.col, 0);
       const y = level.at(it.x, it.z).floor;
       m.position.set(it.x, y, it.z); scene.add(m);
@@ -36,10 +36,6 @@ export class Things {
     this.onPickup = () => {};
   }
   dispose() { for (const it of this.items) this.scene.remove(it.m); this.items = []; }
-  // GORE on or off: decorations with a ...Gore twin in the same sheet show that cell instead
-  setGore(gore) {
-    for (const it of this.items) { const g = this.sheets[it.k + 'Gore']; if (!g) continue; const sh = gore ? g : this.sheets[it.k]; setFrame(it.m, sh.cols, 1, sh.col, 0); }
-  }
   // push a circle out of solid decorations
   push(e, r) {
     for (const s of this.solids) {

@@ -44,13 +44,11 @@ export function makeMaterials() {
     // Level 5: the Code Breaker, the hooks and what hangs on them
     apron: new THREE.MeshStandardMaterial({ color: 0xa39c8c, roughness: 0.55, metalness: 0.05 }),
     suit: new THREE.MeshStandardMaterial({ color: 0x141b26, roughness: 1, metalness: 0, envMapIntensity: 0 }),   // flat and cool, so the palette doesn't turn its shadows brown
-    blood: new THREE.MeshStandardMaterial({ color: 0x6a0c10, roughness: 0.25, metalness: 0.1 }),
     flesh: new THREE.MeshStandardMaterial({ color: 0x8c9088, roughness: 0.7, metalness: 0.02 }),
-    crt: new THREE.MeshStandardMaterial({ color: 0xb3a98f, roughness: 0.5, metalness: 0.05 }),
+    crt: new THREE.MeshStandardMaterial({ color: 0x98a1ac, roughness: 0.6, metalness: 0, envMapIntensity: 0 }),
+    blade: new THREE.MeshStandardMaterial({ color: 0x6c7683, roughness: 0.6, metalness: 0, envMapIntensity: 0 }),   // the cleaver: no reflections, so it stays gray as he turns
+    edge: new THREE.MeshStandardMaterial({ color: 0xb4bdc8, roughness: 0.5, metalness: 0, envMapIntensity: 0 }),
     screen: new THREE.MeshStandardMaterial({ color: 0x0b100e, roughness: 0.06, metalness: 0.4 }),
-    meat: new THREE.MeshStandardMaterial({ color: 0xa3262a, roughness: 0.45, metalness: 0.05 }),
-    fat: new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.6, metalness: 0 }),
-    cableRed: new THREE.MeshStandardMaterial({ color: 0x8a1416, roughness: 0.35, metalness: 0.05 }),
     cableBlue: new THREE.MeshStandardMaterial({ color: 0x2a5ea0, roughness: 0.4, metalness: 0.05 }),
     eWhite: new THREE.MeshBasicMaterial({ color: glow(0xffffff, 1.2) })
   };

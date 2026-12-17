@@ -506,7 +506,7 @@ export function pickupModels(M) {
 
 // ------------------------------------------------------------------ Level 5: hooks, and what hangs on them (decorations)
 // Each is drawn from the floor up to 4.6 m, so the chain runs into any ceiling; the sprite is drawn with depth,
-// so the part above the ceiling is hidden. k / j are the GORE OFF versions; kGore / jGore the GORE ON ones.
+// so the part above the ceiling is hidden.
 function chain(g, M, top, bottom, x = 0, z = 0) {
   const link = new THREE.TorusGeometry(0.032, 0.009, 5, 10);
   for (let y = top, i = 0; y > bottom; y -= 0.055, i++) { const l = mesh(link, M.steel, g); l.position.set(x, y, z); l.rotation.set(0, i & 1 ? Math.PI / 2 : 0, Math.PI / 2); l.scale.set(1, 1.35, 1); }
@@ -524,7 +524,7 @@ function cable(g, mat, x0, y0, z0, x1, y1, z1, r = 0.012) {
   return c;
 }
 // a half-height server rack hung on a hook by its top rail, servers pulled half out, cables spilling from the bottom
-function hangingRack(M, gore) {
+function hangingRack(M) {
   const g = new THREE.Group(), top = 2.3, h = 1.15, w = 0.56, d = 0.44;
   chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
   const rack = new THREE.Group(); rack.position.y = top; rack.rotation.set(0.06, 0.25, -0.05); g.add(rack);
@@ -535,22 +535,18 @@ function hangingRack(M, gore) {
     if (i === 3) continue;                                   // one slot gutted
     const u = mesh(new THREE.BoxGeometry(w - 0.08, 0.085, d - 0.04), i % 2 ? M.gunmetal : M.steel, rack);
     u.position.set(0, -0.1 - i * 0.17, (i === 1 ? 0.16 : i === 4 ? 0.1 : 0) + 0.01); u.rotation.z = i === 4 ? 0.12 : 0;
-    const led = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), gore ? M.eRed : [M.eGreen, M.eAmber, M.eCyan][i % 3], u); led.position.set(-0.15, 0, (d - 0.04) / 2 + 0.006);
+    const led = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), [M.eGreen, M.eAmber, M.eCyan][i % 3], u); led.position.set(-0.15, 0, (d - 0.04) / 2 + 0.006);
   }
-  const cols = gore ? [M.cableRed, M.blood, M.cableRed, M.meat] : [M.cableBlue, M.drum, M.graphite, M.cupRed, M.cableBlue];
+  const cols = [M.cableBlue, M.drum, M.graphite, M.cupRed, M.cableBlue];
   for (let i = 0; i < 9; i++) {                              // cables hanging out of the bottom (and out of the gutted slot)
     const x = -0.22 + i * 0.055, y0 = top - (i % 3 === 0 ? 0.6 : h), len = 0.45 + ((i * 37) % 7) * 0.12;
     cable(g, cols[i % cols.length], x, y0, 0.05 + (i % 2) * 0.1, x + ((i * 13) % 5 - 2) * 0.04, y0 - len, 0.12 + (i % 3) * 0.05, 0.011 + (i % 2) * 0.006);
   }
   const drive = mesh(new THREE.BoxGeometry(0.1, 0.03, 0.14), M.chrome, g); drive.position.set(0.12, top - h - 0.62, 0.18); drive.rotation.set(0.4, 0.3, 1.2);
   cable(g, M.graphite, 0.12, top - h, 0.15, 0.12, top - h - 0.6, 0.18);
-  if (gore) {
-    mesh(new THREE.BoxGeometry(w + 0.02, 0.1, d + 0.02), M.blood, rack).position.set(0, -h + 0.04, 0);
-    for (let i = 0; i < 6; i++) { const dr = mesh(new THREE.SphereGeometry(0.025, 6, 5), M.blood, g); dr.scale.set(1, 2.4, 1); dr.position.set(-0.2 + i * 0.08, top - h - 0.25 - (i % 3) * 0.3, 0.1 + (i % 2) * 0.08); }
-  }
   return { g, size: 4.8 };
 }
-// GORE OFF: a gutted tower server hung by its handle; GORE ON: a side of beef
+// a gutted tower server hung by its handle
 function hangingTower(M) {
   const g = new THREE.Group(), top = 2.25;
   chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
@@ -566,28 +562,16 @@ function hangingTower(M) {
   for (let i = 0; i < 3; i++) { const rb = mesh(new THREE.BoxGeometry(0.06, 0.5, 0.004), M.plastic, g); rb.position.set(-0.08 + i * 0.05, top - 1.05, -0.12); rb.rotation.z = (i - 1) * 0.15; }
   return { g, size: 4.8 };
 }
-function hangingSide(M) {
-  const g = new THREE.Group(), top = 2.35;
-  chain(g, M, 4.5, top + 0.28); sHook(g, M, top + 0.3);
-  const prof = [[0.0, 0], [0.05, 0.02], [0.08, 0.2], [0.2, 0.45], [0.3, 0.8], [0.31, 1.1], [0.26, 1.4], [0.16, 1.62], [0.0, 1.7]].map(([x, y]) => new THREE.Vector2(x, y));
-  const side = new THREE.Group(); side.position.y = top - 0.05; side.rotation.set(Math.PI, 0.3, 0.04); g.add(side);
-  const body = mesh(new THREE.LatheGeometry(prof, 18), M.meat, side); body.scale.set(1, 1, 0.42);
-  for (const [y, s] of [[0.55, 0.24], [0.95, 0.3], [1.3, 0.26]]) { const f = mesh(new THREE.TorusGeometry(s, 0.03, 5, 18, Math.PI), M.fat, side); f.position.set(0, y, 0); f.rotation.set(Math.PI / 2, 0, 0); f.scale.set(1, 0.42, 1); }
-  for (let i = 0; i < 6; i++) { const rib = mesh(new THREE.BoxGeometry(0.42 - Math.abs(i - 2.5) * 0.05, 0.025, 0.02), M.fat, side); rib.position.set(0, 0.6 + i * 0.12, -0.12); }
-  const bone = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 8), M.fat, side); bone.position.y = -0.05;
-  for (let i = 0; i < 4; i++) { const dr = mesh(new THREE.SphereGeometry(0.022, 6, 5), M.blood, g); dr.scale.set(1, 2.6, 1); dr.position.set(-0.08 + i * 0.06, top - 1.85 - (i % 2) * 0.22, 0.02); }
-  return { g, size: 4.8 };
-}
 export function hangingModels(M) {
   const i = new THREE.Group(); chain(i, M, 4.5, 2.3); sHook(i, M, 2.32);
-  return { k: hangingRack(M, false), kGore: hangingRack(M, true), j: hangingTower(M), jGore: hangingSide(M), i: { g: i, size: 4.8 } };
+  return { k: hangingRack(M), j: hangingTower(M), i: { g: i, size: 4.8 } };
 }
 
 // ------------------------------------------------------------------ the Code Breaker: Level 5's boss
 // A butcher about 3 m tall with a cracked CRT for a head, one red eye on the screen, a cleaver for a right hand
-// and a hook on a chain in his left. The apron is clean with GORE OFF and bloody with GORE ON.
+// and a hook on a chain in his left.
 export const BOSS = { HIP: 1.28, THIGH: 0.56, SHIN: 0.56 };
-export function bossRig(M, gore) {
+export function bossRig(M) {
   const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = BOSS.HIP; root.add(hips);
   mesh(new RoundedBoxGeometry(0.66, 0.34, 0.44, 2, 0.08), M.suit, hips).position.y = -0.04;
   const legs = [-1, 1].map(s => {
@@ -605,9 +589,6 @@ export function bossRig(M, gore) {
   const apron = new THREE.Group(); apron.position.set(0, 0.62, 0.45); apron.rotation.x = -0.06; torso.add(apron);
   mesh(new THREE.BoxGeometry(0.72, 1.3, 0.04), M.apron, apron).position.y = -0.26;
   for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(0.07, 0.62, 0.03), M.apron, torso); st.position.set(s * 0.3, 0.95, 0.2); st.rotation.set(-0.5, 0, s * 0.15); }
-  if (gore) for (const [x, y, sx, sy] of [[-0.16, -0.05, 0.14, 0.2], [0.18, -0.45, 0.11, 0.26], [0.0, -0.72, 0.2, 0.14], [-0.22, -0.58, 0.07, 0.18], [0.14, 0.18, 0.08, 0.09]]) {
-    const p = mesh(new THREE.SphereGeometry(1, 8, 6), M.blood, apron); p.scale.set(sx, sy, 0.012); p.position.set(x, y, 0.024);
-  }
   for (let i = 0; i < 9; i++) {                                // a chain round the waist
     const a = -Math.PI * 0.85 + i * 0.21, l = mesh(new THREE.TorusGeometry(0.05, 0.014, 5, 10), M.steel, torso);
     l.position.set(Math.sin(a) * 0.56, 0.12 - Math.cos(a * 1.3) * 0.04, Math.cos(a) * 0.42); l.rotation.set(0, a + (i & 1 ? Math.PI / 2 : 0), Math.PI / 2);
@@ -617,7 +598,7 @@ export function bossRig(M, gore) {
   const head = new THREE.Group(); head.position.set(0, 0.38, 0.06); neck.add(head);
   mesh(new RoundedBoxGeometry(0.8, 0.66, 0.6, 2, 0.05), M.crt, head);
   const tube = mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.42, 4), M.crt, head); tube.rotation.set(Math.PI / 2, Math.PI / 4, 0); tube.position.z = -0.48;
-  mesh(new THREE.BoxGeometry(0.68, 0.54, 0.02), M.graphite, head).position.z = 0.3;
+  mesh(new THREE.BoxGeometry(0.68, 0.54, 0.02), M.suit, head).position.z = 0.3;
   const scr = mesh(new THREE.SphereGeometry(1.1, 18, 12, Math.PI / 2 - 0.27, 0.54, Math.PI / 2 - 0.23, 0.46), M.screen, head); scr.position.z = -0.775;
   const face = new THREE.Group(); face.position.z = 0.33; head.add(face);
   for (const [x0, y0, x1, y1] of [[-0.27, 0.2, -0.1, 0.02], [-0.1, 0.02, -0.15, -0.15], [-0.1, 0.02, 0.07, -0.05], [0.07, -0.05, 0.25, -0.2], [0.07, -0.05, 0.12, 0.15]]) {
@@ -629,7 +610,7 @@ export function bossRig(M, gore) {
   mesh(new THREE.CircleGeometry(0.045, 12), M.flash, eye).position.z = 0.002;
   const line = mesh(new THREE.BoxGeometry(0.56, 0.026, 0.006), M.eWhite, face), dot = mesh(new THREE.CircleGeometry(0.035, 10), M.eWhite, face);
   for (let i = 0; i < 7; i++) {                               // cables out of the back, hanging like hair
-    const x = -0.27 + i * 0.09; cable(head, i % 3 ? M.rubber : M.graphite, x, 0.14, -0.5, x * 1.3, -0.6 - (i % 3) * 0.14, -0.7, 0.024);
+    const x = -0.27 + i * 0.09; cable(head, M.suit, x, 0.14, -0.5, x * 1.3, -0.6 - (i % 3) * 0.14, -0.7, 0.024);
   }
   // arms: the left holds a hook on a short chain, the right ends in a cleaver
   const arm = (s, hand) => {
@@ -648,12 +629,11 @@ export function bossRig(M, gore) {
   });
   const R = arm(-1, hd => {
     mesh(new THREE.SphereGeometry(0.16, 10, 8), M.suit, hd);
-    mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M.wood, hd).position.y = -0.1;
+    mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M.suit, hd).position.y = -0.1;
     const blade = new THREE.Group(); blade.position.y = -0.2; hd.add(blade);         // the flat of the blade faces forward, its edge outward
-    mesh(new THREE.BoxGeometry(0.5, 0.84, 0.04), M.steel, blade).position.set(-0.1, -0.42, 0.06);
-    mesh(new THREE.BoxGeometry(0.06, 0.84, 0.036), M.chrome, blade).position.set(-0.37, -0.42, 0.06);
-    mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 10), M.rubber, blade).rotateX(Math.PI / 2).position.set(0.07, -0.7, 0.06);
-    if (gore) mesh(new THREE.BoxGeometry(0.07, 0.36, 0.044), M.blood, blade).position.set(-0.34, -0.6, 0.06);
+    mesh(new THREE.BoxGeometry(0.5, 0.84, 0.04), M.blade, blade).position.set(-0.1, -0.42, 0.06);
+    mesh(new THREE.BoxGeometry(0.06, 0.84, 0.036), M.edge, blade).position.set(-0.37, -0.42, 0.06);
+    mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 10), M.suit, blade).rotateX(Math.PI / 2).position.set(0.07, -0.7, 0.06);
   });
   return { root, hips, torso, legs, neck, head, eye, line, dot, L, R };
 }

@@ -2,7 +2,7 @@
 
 A retro first-person shooter for phones and browsers: real 3D levels with pixel textures and flat sprite enemies, in the spirit of the 90s classics. You're a coffee-fuelled commando clearing bugs out of a data centre on the night shift.
 
-**Status: Episode 1, all five levels (Loading Dock, Server Hall, Cooling Plant, Network Core, Cold Storage) playable,** ending with a boss fight. The ending is a first pass and will be refined.
+**Status: Episode 1, all five levels (Loading Dock, Server Hall, Cooling Plant, Network Core, Cold Storage) playable,** ending with a boss fight.
 
 **Play it in your browser:** https://the-caffeinated-coder.github.io/caffeine-commando/ (the landing page in `site/`, with the game from `web/` under `/play/`, published by `.github/workflows/pages.yml`).
 
@@ -38,7 +38,7 @@ Doors open as you walk up to them. Coloured doors need the matching access badge
 
 A raised-floor server hall with rows of racks, a UPS room, a tape library, and the network operations centre. 33 bugs on Regular (21 on Decaf, 45 on Espresso), including the new **Pop-up**: an error dialog that hides under a floor hatch, rises, flashes its title bar red and fires a bolt you can sidestep. It can only be hit while it's up. The level also brings **The Grinder** (slot 3, about ten rounds a second, runs on grounds), a blue access badge, two ambushes, two secrets and a 4:00 par.
 
-Health, weapons and ammo carry over from level to level; restarting a level puts back what you brought into it. Once you've reached a later level, the menu offers it as a starting point (with the Single Shot).
+Health, weapons and ammo carry over from level to level; restarting a level puts back what you brought into it. LEVEL SELECT on the main menu starts any level on any difficulty (with the Single Shot).
 
 ## Level 3: Cooling Plant
 
@@ -51,12 +51,12 @@ A star network: the core atrium, a 9 m hall around a glowing column of fibre, is
 ## How it's built
 
 - [three.js](https://threejs.org) r187, vendored unmodified in `web/vendor/three/` (MIT). The only library.
-- **Levels** are text grids (`web/js/levels/`), one character per metre: walls, floor zones with their own floor and ceiling heights, doors, plus lists of things and lights. `web/js/level.js` turns them into geometry with baked per-vertex light, and handles collision, ray casts, doors, triggers and pathfinding. `tools/level1_map.py` to `tools/level4_map.py` lay out the grids. Zones can also hurt (hot coolant), cycle on and off (the firewall), glow, scroll (flowing liquids), open onto the sky, or send you somewhere else (router pads).
+- **Levels** are text grids (`web/js/levels/`), one character per metre: walls, floor zones with their own floor and ceiling heights, doors, plus lists of things and lights. `web/js/level.js` turns them into geometry with baked per-vertex light, and handles collision, ray casts, doors, triggers and pathfinding. `tools/level1_map.py` to `tools/level5_map.py` lay out the grids. Zones can also hurt (hot coolant), cycle on and off (the firewall), glow, scroll (flowing liquids), open onto the sky, or send you somewhere else (router pads).
 - **Sprites** are photographed at startup from 3D models built in code (`web/js/models.js`): eight angles per frame, shrunk, snapped to one fixed palette and outlined (`web/js/sprites.js`). Weapons get first-person frames the same way.
 - **Textures** are painted in code at 64×64 with the same palette (`web/js/textures.js`). No image, model or audio files anywhere.
 - **Rendering** happens at a low internal resolution (240, 320 or 480 lines) with an ordered-dither colour pass, scaled up with hard pixel edges. Light fittings and the Pop-ups' floor hatches are merged into a few meshes, and sprites in other rooms are skipped, so a busy room is about 60–100 draw calls.
 - **Dark Roast's pods** (`web/js/roast.js`) are the only projectile the player fires: they fly straight, and the blast checks line of sight to each bug in reach.
-- `tests/level1.py` (36 checks), `tests/level2.py` (40), `tests/level3.py` (47) and `tests/level4.py` (55) play the levels in headless Chrome through the `#debug` hook and save screenshots. Levels 2 to 4 include a reachability walk of the grid (through router pads too): every pickup, bug and secret can be reached, and the exit can't be without the level's badges. They need Python Playwright: `python3 tests/level4.py out/`.
+- `tests/level1.py` to `tests/level5.py` play the levels in headless Chrome through the `#debug` hook and save screenshots. Levels 2 to 5 include a reachability walk of the grid (through router pads too): every pickup, bug and secret can be reached, and the exit can't be without the level's badges. They need Python Playwright: `python3 tests/level5.py out/`.
 
 ## Licences
 
@@ -68,6 +68,4 @@ A star network: the core atrium, a 9 m hall around a glowing column of fibre, is
 
 The boss level. The lift ride down gets darker floor by floor, then a short run through a slaughterhouse: server racks hanging on meat hooks, a red gutter across the kill floor, a cold room, and one red badge door. 20 bugs on Regular (14 on Decaf, 28 on Espresso), The Grinder and Dark Roast to pick up again if you start here, two ambushes, two secrets and a 4:00 par.
 
-Then the stairs go down into the arena and the gate drops behind you. **The Code Breaker** is a very tall butcher with a cracked CRT for a head, one red eye on the screen and a cleaver for a hand. He's slow and tough: up close he winds up and swings the cleaver, at range he throws a hook you can sidestep, and at half health he gets angry, moves faster and slams the floor with a shockwave. No helpers: just you and him. When he's down the lights come up and the lift takes you up to the sunrise.
-
-**Gore** is off by default; with it off the red on the floor is coolant and the hooks hold gutted servers. Turn it on from the pause menu for blood and carcasses.
+Then the stairs go down into the arena and the gate drops behind you. **The Code Breaker** is a very tall butcher with a cracked CRT for a head, one red eye on the screen and a cleaver for a hand. He's slow and tough: up close he winds up and swings the cleaver, at range he throws a hook you can sidestep, and at half health he gets angry, moves faster and slams the floor with a shockwave. No helpers: just you and him. The red on the floor is coolant. A few seconds after he goes down, the end text starts.

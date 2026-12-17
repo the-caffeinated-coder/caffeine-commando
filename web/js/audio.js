@@ -161,7 +161,5 @@ Object.assign(Sound.prototype, {
     this._osc('sine', 15600, 400, 1.2, 0.05, o); this._osc('sawtooth', 220, 30, 1.6, 0.16, o); this._noise('lowpass', 1200, 60, 0.8, 1.4, 0.5, o);
   },
   lightsUp() { if (!this.ready) return; const o = this._out(); [0, 0.25, 0.5].forEach((t, i) => { this._osc('square', 60, 60, 0.12, 0.08, o, t); this._noise('bandpass', 3000, 2500, 3, 0.1, 0.12, o, t); }); [262, 330, 392, 523].forEach((f, i) => this._osc('triangle', f, f, 0.5, 0.08, o, 0.8 + i * 0.12)); },
-  ascend() { if (!this.ready) return; const o = this._out(); this._osc('sawtooth', 40, 160, 3.2, 0.1, o); this._osc('sine', 55, 220, 3.2, 0.2, o); this._noise('bandpass', 300, 2400, 2, 3.2, 0.12, o); },
-  sunrise() { if (!this.ready) return; const o = this._out(); [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._osc('triangle', f, f, 0.4, 0.09, o, i * 0.16)); },
   typeKey() { if (!this.ready) return; const o = this._out(); this._osc('square', 1800 + Math.random() * 400, 1500, 0.015, 0.02, o); }
 });

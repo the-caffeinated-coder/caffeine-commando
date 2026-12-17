@@ -60,10 +60,16 @@ button.off{opacity:.45}
 #overlay.hide{display:none}
 #overlay.solid{background:#000}
 body:has(#overlay.solid:not(.hide)) #btns{visibility:hidden}   /* the corner buttons would cover the end text on a phone */
-.sun{display:block;width:min(560px,86vw);max-height:46vh;object-fit:contain;image-rendering:pixelated;margin:0 auto 18px;box-shadow:0 0 0 2px #000,0 0 0 4px #3f2816}
-.endtext{font-size:10px;line-height:2;color:var(--ink);max-width:62ch;margin:0 auto 14px;text-align:left;white-space:pre-wrap;min-height:24em;cursor:pointer}
-.stinger{font-size:10px;line-height:1.9;color:var(--red);max-width:62ch;margin:0 auto 18px;text-align:left;min-height:2em;opacity:0}
-.stinger.on{opacity:1;animation:blink 1s steps(2) 3}
+.endtext{font-size:10px;line-height:2;color:var(--ink);max-width:62ch;margin:0 auto 18px;text-align:left;white-space:pre-wrap;cursor:pointer}
+.endtext.red{color:var(--red);margin:0 auto}
+.endtext div+div{margin-top:2em}
+.ahead{visibility:hidden}
+.tabs{display:flex;gap:6px;justify-content:center;margin:0 0 12px}
+.tabs button{font-size:10px;padding:10px 14px}
+.tabs button[aria-pressed=true]{background:#3f2816;color:var(--amber);box-shadow:inset 0 0 0 2px var(--amber)}
+.menu.floors{display:flex;max-width:440px;margin:0 auto 14px}
+.menu.floors button{display:flex;justify-content:space-between;align-items:center;gap:20px}
+.menu.floors small{margin:0;white-space:nowrap}
 #ov{padding:16px;max-width:94vw;max-height:94vh;overflow:auto}
 .logo{font-size:clamp(22px,5.4vw,52px);line-height:1.15;color:var(--amber);text-shadow:4px 4px 0 #3f2816,8px 8px 0 #000}
 .logo b{display:block;color:var(--cream);font-weight:normal}
@@ -81,7 +87,7 @@ body:has(#overlay.solid:not(.hide)) #btns{visibility:hidden}   /* the corner but
 @keyframes in{to{opacity:1}}
 .note{font-size:8px;color:var(--dim);line-height:1.9;max-width:44ch;margin:0 auto 18px}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-@media (max-height:430px){.sun{max-height:40vh;margin-bottom:10px}.endtext{font-size:8px;line-height:1.8;min-height:20em;margin-bottom:8px}.stinger{font-size:8px;margin-bottom:10px}.logo{font-size:clamp(18px,8vh,34px)}.sub{margin:10px 0 12px}.menu{gap:6px}.menu button{padding:8px 12px;font-size:10px}.keys{display:none}.big{font-size:18px}}
+@media (max-height:430px){.endtext{font-size:8px;line-height:1.8;margin-bottom:10px}.tabs{margin-bottom:8px}.tabs button{padding:8px 12px}.menu.floors{margin-bottom:8px}.head{margin-bottom:12px}.head.pick{font-size:18px}.logo{font-size:clamp(18px,8vh,34px)}.sub{margin:10px 0 12px}.menu{gap:6px}.menu button{padding:8px 12px;font-size:10px}.keys{display:none}.big{font-size:18px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.tally span{opacity:1}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>

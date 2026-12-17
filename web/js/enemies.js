@@ -93,7 +93,7 @@ export class Enemies {
     this.laserGeo = new THREE.BoxGeometry(0.02, 0.02, 1).translate(0, 0, 0.5); this.laserMat = laserMat;
     this.bolts = []; this.boltGeo = new THREE.PlaneGeometry(0.3, 0.3); this.boltMat = null; this.globMat = null; this.hatches = null; this.hatchTex = null;
     this.packetMats = {}; this.pairs = []; this.tetherGeo = new THREE.BoxGeometry(0.025, 0.025, 1).translate(0, 0, 0.5);
-    this.onRaceDown = () => {}; this.onBossRage = () => {}; this.boss = null; this.hookMat = null; this.gore = false;
+    this.onRaceDown = () => {}; this.onBossRage = () => {}; this.boss = null; this.hookMat = null;
   }
   dispose() {
     for (const e of this.list) { this.scene.remove(e.m); if (e.laser) this.scene.remove(e.laser); if (e.hatch) this.scene.remove(e.hatch); }
@@ -448,8 +448,8 @@ export class Enemies {
       const i = e.fxN++, c = V1.set(e.x, e.y + (i < 2 ? 2.4 : 1.0), e.z);
       if (i < T.length - 1) { this.fx.sparks(c, UP, 40, i & 1 ? 0xffffff : 0xff3a2a, 4, 0.5); this.sound.bossCrackle(e.x, e.z); if (i === 2) { this.onShake(0.35); this.sound.land(e.x, e.z); } }
       else {
-        this.fx.burst(V1.set(e.x, e.y + 0.6, e.z), e.y, 40, this.gore ? [0x6a0c10, 0xa3262a, 0x23272e, 0xa39c8c] : [0x23272e, 0xa39c8c, 0xb3a98f, 0x8a939f], 1.6);
-        this.fx.sparks(V1, UP, 80, this.gore ? 0xa3262a : 0xff6040, 6, 0.7); this.fx.ring(e.x, e.y, e.z, 3.5); this.onShake(0.5); this.sound.crawlerDie(e.x, e.z);
+        this.fx.burst(V1.set(e.x, e.y + 0.6, e.z), e.y, 40, [0x23272e, 0x8a939f, 0x98a1ac, 0x6c7683], 1.6);
+        this.fx.sparks(V1, UP, 80, 0xff6040, 6, 0.7); this.fx.ring(e.x, e.y, e.z, 3.5); this.onShake(0.5); this.sound.crawlerDie(e.x, e.z);
       }
     }
   }

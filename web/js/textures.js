@@ -39,13 +39,6 @@ function hazard(g, x, y, w, h, period = 8) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { g.fillStyle = ((i + j) % period) < period / 2 ? P.y3 : P.k1; g.fillRect(x + i, y + j, 1, 1); }
 }
 
-// a splash with droplets around it, and a drip running down from a point (Level 5)
-function splat(g, x, y, r, cols) {
-  for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j * 1.2); if (d <= r - rnd() * 1.2) { g.fillStyle = d > r - 1.5 ? cols[0] : cols[1]; g.fillRect(x + i, y + j, 1, 1); } }
-  for (let k = 0; k < r * 3; k++) { const a = rnd() * Math.PI * 2, d = r + 1 + rnd() * r * 1.6; g.fillStyle = pick(cols); g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1); }
-}
-function drip(g, x, y, len, col) { g.fillStyle = col; g.fillRect(x, y, 1, len); g.fillRect(x, y + len, 1, 1); }
-
 const PAINT = {
   wallSteel(g) {
     rect(g, 0, 0, 64, 64, P.k5); noise(g, 0, 0, 64, 64, [P.k4, P.k6, P.s2], 0.35);
@@ -534,8 +527,7 @@ const PAINT = {
     }
     rect(g, 0, 58, 64, 6, P.k0); for (let x = 2; x < 64; x += 4) rect(g, x, 60, 2, 2, P.k3);
   },
-  // ---- Level 5: Cold Storage. Textures with a ...Gore twin are painted on the same base (the seed is reset),
-  // and GORE ON swaps them in. With gore off the red in the gutter and the puddles is coolant.
+  // ---- Level 5: Cold Storage. The red in the gutter and the puddles is coolant.
   wallShaft(g) {                              // the lift shaft going past: concrete, a guide rail, a floor sill every 2 m (it scrolls on the ride down)
     rect(g, 0, 0, 64, 64, P.k4); noise(g, 0, 0, 64, 64, [P.k3, P.k5, P.k4, P.k2], 0.55);
     for (const x of [8, 9, 54]) rect(g, x, 0, 1, 64, P.k1);
@@ -551,7 +543,7 @@ const PAINT = {
     rect(g, 0, 0, 64, 4, P.k6); rect(g, 0, 0, 64, 1, P.k9); rect(g, 0, 60, 64, 4, P.k5); rect(g, 0, 60, 64, 1, P.k8);
     rect(g, 28, 30, 8, 5, P.y3); rect(g, 28, 30, 8, 1, P.y4);
   },
-  wallTileK(g, gore) {                        // abattoir tile, a steel rail, red quarry tile below, chains on hooks (one repeat = 2 m x 4.2 m)
+  wallTileK(g) {                              // abattoir tile, a steel rail, red quarry tile below, chains on hooks (one repeat = 2 m x 4.2 m)
     rect(g, 0, 0, 64, 44, P.k11); noise(g, 0, 0, 64, 44, [P.k12, P.k10, P.w0, P.k11], 0.5);
     for (let y = 0; y < 44; y += 6) rect(g, 0, y, 64, 1, P.k8);
     for (let r = 0; r < 8; r++) for (let x = (r & 1) * 4; x < 64; x += 8) rect(g, x, r * 6, 1, 6, P.k8);
@@ -566,40 +558,24 @@ const PAINT = {
       for (let y = 0; y < n; y++) rect(g, x + (y & 1), y, 1, 1, y & 1 ? P.k5 : P.k9);
       rect(g, x, n, 3, 1, P.k10); rect(g, x + 2, n + 1, 1, 3, P.k10); rect(g, x, n + 4, 2, 1, P.k10); rect(g, x, n + 3, 1, 1, P.k10);
     }
-    if (gore) {
-      for (let i = 0; i < 5; i++) splat(g, 4 + rnd() * 56 | 0, 14 + rnd() * 40 | 0, 2 + rnd() * 3 | 0, [P.r3, P.r2, P.r4]);
-      for (let i = 0; i < 10; i++) { const x = rnd() * 64 | 0, y = 18 + (rnd() * 24 | 0); drip(g, x, y, 4 + (rnd() * 18 | 0), P.r2); }
-      for (let i = 0; i < 3; i++) { const x = rnd() * 56 | 0; for (let k = 0; k < 4; k++) rect(g, x + k * 2, 44 + (k & 1), 1, 10 + k, P.r1); }
-    } else for (let i = 0; i < 2; i++) { const x = rnd() * 64 | 0; rect(g, x, 31 + (rnd() * 4 | 0), 1, 5 + (rnd() * 4 | 0), P.k8); }
+    for (let i = 0; i < 2; i++) { const x = rnd() * 64 | 0; rect(g, x, 31 + (rnd() * 4 | 0), 1, 5 + (rnd() * 4 | 0), P.k8); }
   },
-  wallSign(g, gore) {                         // the receiving bay's COLD STORAGE sign, over the same tile
-    PAINT.wallTileK(g, gore);
+  wallSign(g) {                               // the receiving bay's COLD STORAGE sign, over the same tile
+    PAINT.wallTileK(g);
     rect(g, 12, 9, 40, 19, P.k1); bevel(g, 12, 9, 40, 19, P.y3, P.y1);
     text(g, 'COLD', 32 - (textW('COLD') >> 1), 12, P.k12); text(g, 'STORAGE', 32 - (textW('STORAGE') >> 1), 19, P.y4);
     rect(g, 14, 27, 36, 2, P.k3); hazard(g, 16, 29, 32, 2);
   },
-  floorKill(g, gore) {                        // the kill floor: grey epoxy squares, a drain; red coolant puddles, or blood
+  floorKill(g) {                              // the kill floor: grey epoxy squares, a drain; red coolant puddles
     for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 16) { rect(g, x, y, 16, 16, ((x + y) / 16) & 1 ? P.k5 : P.k4); noise(g, x, y, 16, 16, [P.k3, P.k6, P.k4], 0.35); rect(g, x, y, 16, 1, P.k2); rect(g, x, y, 1, 16, P.k2); }
     rect(g, 40, 40, 12, 12, P.k1); bevel(g, 40, 40, 12, 12, P.k7, P.k0); for (let i = 42; i < 51; i += 2) rect(g, 42, i, 8, 1, P.k5);
-    if (gore) {
-      for (let i = 0; i < 4; i++) splat(g, 6 + rnd() * 52 | 0, 6 + rnd() * 52 | 0, 3 + rnd() * 4 | 0, [P.r2, P.r1, P.r3]);
-      for (let k = 0; k < 3; k++) { const y = 10 + k * 3; for (let x = 4; x < 40; x++) if (rnd() < 0.8) rect(g, x, y + ((x >> 3) & 1), 1, 1, k === 1 ? P.r1 : P.r2); }   // drag marks
-      for (let i = 0; i < 6; i++) rect(g, 44 + (rnd() * 6 | 0), 38 + (rnd() * 4 | 0), 2, 3, P.r1);
-    } else {
-      for (const [x, y, w, h] of [[8, 28, 12, 6], [26, 50, 9, 5]]) { rect(g, x + 1, y, w - 2, h, P.r3); rect(g, x, y + 1, w, h - 2, P.r3); rect(g, x + 2, y + 1, w - 5, 1, P.r4); rect(g, x + 3, y + 1, 2, 1, P.r5); }
-      noise(g, 0, 0, 64, 64, [P.k7], 0.02);
-    }
+    for (const [x, y, w, h] of [[8, 28, 12, 6], [26, 50, 9, 5]]) { rect(g, x + 1, y, w - 2, h, P.r3); rect(g, x, y + 1, w, h - 2, P.r3); rect(g, x + 2, y + 1, w - 5, 1, P.r4); rect(g, x + 3, y + 1, 2, 1, P.r5); }
+    noise(g, 0, 0, 64, 64, [P.k7], 0.02);
   },
-  gutter(g, gore) {                           // the channel across the kill floor; it flows along u. Red coolant, or blood
-    if (gore) {
-      rect(g, 0, 0, 64, 64, P.r1); noise(g, 0, 0, 64, 64, [P.r2, P.k1, P.r1], 0.35);
-      for (let i = 0; i < 26; i++) { const x = rnd() * 64 | 0, y = rnd() * 58 | 0, h = 3 + (rnd() * 5 | 0); rect(g, x, y, 1, h, P.r2); if (rnd() < 0.3) rect(g, x, y + 1, 1, h - 2, P.r3); }
-      for (let i = 0; i < 7; i++) rect(g, rnd() * 60 | 0, rnd() * 60 | 0, 3, 2, P.k0);
-    } else {
-      rect(g, 0, 0, 64, 64, P.r3); noise(g, 0, 0, 64, 64, [P.r2, P.r3], 0.2);
-      for (let i = 0; i < 34; i++) { const x = rnd() * 64 | 0, y = rnd() * 58 | 0, h = 3 + (rnd() * 5 | 0); rect(g, x, y, 1, h, P.r4); if (rnd() < 0.35) rect(g, x, y + 1, 1, h - 2, P.r5); }
-      for (let i = 0; i < 8; i++) rect(g, rnd() * 62 | 0, rnd() * 62 | 0, 1, 1, P.w0);
-    }
+  gutter(g) {                                 // the channel across the kill floor; it flows along u. Red coolant
+    rect(g, 0, 0, 64, 64, P.r3); noise(g, 0, 0, 64, 64, [P.r2, P.r3], 0.2);
+    for (let i = 0; i < 34; i++) { const x = rnd() * 64 | 0, y = rnd() * 58 | 0, h = 3 + (rnd() * 5 | 0); rect(g, x, y, 1, h, P.r4); if (rnd() < 0.35) rect(g, x, y + 1, 1, h - 2, P.r5); }
+    for (let i = 0; i < 8; i++) rect(g, rnd() * 62 | 0, rnd() * 62 | 0, 1, 1, P.w0);
   },
   gutterSide(g) {                             // the gutter's steel lip (0.25 m)
     rect(g, 0, 0, 64, 64, P.k3); noise(g, 0, 0, 64, 64, [P.k2, P.k4], 0.4);
@@ -612,11 +588,10 @@ const PAINT = {
     for (const x of [6, 38]) { rect(g, x, 25, 8, 14, P.k4); bevel(g, x, 25, 8, 14, P.k8, P.k1); rect(g, x + 3, 29, 2, 6, P.k10); }
     for (const x of [0, 32]) { rect(g, x, 0, 3, 27, P.k3); rect(g, x, 37, 3, 27, P.k3); }
   },
-  tableTop(g, gore) {                         // stainless butcher's table, brushed, a drain hole
+  tableTop(g) {                               // stainless butcher's table, brushed, a drain hole
     rect(g, 0, 0, 64, 64, P.k9); for (let y = 0; y < 64; y++) if (rnd() < 0.5) rect(g, 0, y, 64, 1, pick([P.k10, P.k8, P.k9]));
     bevel(g, 0, 0, 64, 64, P.k12, P.k6); rect(g, 30, 30, 4, 4, P.k2); rect(g, 31, 31, 2, 2, P.k0);
-    if (gore) { for (let i = 0; i < 3; i++) splat(g, 8 + rnd() * 48 | 0, 8 + rnd() * 48 | 0, 2 + rnd() * 4 | 0, [P.r2, P.r3, P.r1]); }
-    else { rect(g, 10, 12, 9, 3, P.r4); rect(g, 11, 13, 3, 1, P.r5); }
+    rect(g, 10, 12, 9, 3, P.r4); rect(g, 11, 13, 3, 1, P.r5);
   },
   tableSide(g) {                              // the table's side: a stainless apron, legs, a shelf in the dark (0.9 m)
     rect(g, 0, 0, 64, 64, P.k0);
@@ -632,17 +607,15 @@ const PAINT = {
     rect(g, 44, 22, 10, 14, P.k12); bevel(g, 44, 22, 10, 14, P.w1, P.k7); rect(g, 48, 24, 2, 9, P.k6); rect(g, 48, 30, 2, 3, P.r4); text(g, '-18', 43, 37, P.c2);
     rect(g, 0, 60, 64, 4, P.k6); rect(g, 0, 60, 64, 1, P.k9);
   },
-  floorFrost(g, gore) {                       // a checker plate floor gone white with frost
+  floorFrost(g) {                             // a checker plate floor gone white with frost
     rect(g, 0, 0, 64, 64, P.k6); for (let y = 0; y < 64; y += 4) for (let x = (y & 4) ? 2 : 0; x < 64; x += 4) rect(g, x, y, 2, 1, P.k8);
     noise(g, 0, 0, 64, 64, [P.k11, P.k12, P.s4], 0.12); bevel(g, 0, 0, 64, 64, P.k9, P.k4);
-    if (gore) for (let i = 0; i < 9; i++) { const x = rnd() * 60 | 0, y = rnd() * 60 | 0; rect(g, x, y, 2, 2, P.r2); if (rnd() < 0.5) rect(g, x + 2, y + 1, 1, 1, P.r3); }
   },
   ceilFrost(g) { rect(g, 0, 0, 64, 64, P.k8); noise(g, 0, 0, 64, 64, [P.k7, P.k9, P.s4], 0.2); for (const v of [0, 32]) { rect(g, 0, v, 64, 2, P.k5); rect(g, v, 0, 2, 64, P.k5); } noise(g, 0, 0, 64, 64, [P.k12], 0.06); },
-  floorCrypt(g, gore) {                       // big stone flags with a steel grate strip; old stains
+  floorCrypt(g) {                             // big stone flags with a steel grate strip; old stains
     for (let y = 0; y < 64; y += 32) for (let x = 0; x < 64; x += 32) { rect(g, x, y, 32, 32, pick([P.k3, P.k4, P.k3])); noise(g, x, y, 32, 32, [P.k2, P.k4, P.k5, P.k3], 0.5); rect(g, x, y, 32, 1, P.k1); rect(g, x, y, 1, 32, P.k1); }
     for (let i = 0; i < 6; i++) { const x = rnd() * 60 | 0, y = rnd() * 60 | 0; rect(g, x, y, 4, 1, P.k1); rect(g, x + 1, y + 1, 3, 1, P.k2); }
     rect(g, 0, 29, 64, 6, P.k1); for (let x = 1; x < 64; x += 3) rect(g, x, 30, 2, 4, P.k5); rect(g, 0, 29, 64, 1, P.k7);
-    if (gore) for (let i = 0; i < 3; i++) splat(g, 4 + rnd() * 56 | 0, 4 + rnd() * 56 | 0, 3 + rnd() * 3 | 0, [P.r1, P.r2]);
   },
   ceilCrypt(g) {                              // the arena's vault: black, a steel rib each way (4 m repeat)
     rect(g, 0, 0, 64, 64, P.k0); noise(g, 0, 0, 64, 64, [P.k1, P.k2], 0.35);
@@ -670,16 +643,14 @@ const PAINT = {
   stepCrypt(g) {                              // a stone step edge (0.35 m)
     rect(g, 0, 0, 64, 64, P.k3); noise(g, 0, 0, 64, 64, [P.k2, P.k4], 0.5); rect(g, 0, 0, 64, 10, P.k6); rect(g, 0, 0, 64, 2, P.k9); rect(g, 0, 10, 64, 4, P.r2); rect(g, 0, 11, 64, 1, P.r3);
   },
-  floorDais(g, gore) {                        // the Code Breaker's dais: one huge butcher's block, end grain
+  floorDais(g) {                              // the Code Breaker's dais: one huge butcher's block, end grain
     for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) { rect(g, x, y, 8, 8, pick([P.b4, P.b3, P.b5, P.b4])); rect(g, x, y, 8, 1, P.b2); rect(g, x, y, 1, 8, P.b2); rect(g, x + 3, y + 3, 2, 2, P.b2); }
     noise(g, 0, 0, 64, 64, [P.b2, P.k3], 0.12);
     for (let i = 0; i < 7; i++) { const x = rnd() * 56 | 0, y = rnd() * 60 | 0; rect(g, x, y, 6 + (rnd() * 6 | 0), 1, P.k2); }      // cleaver marks
-    if (gore) for (let i = 0; i < 4; i++) splat(g, 4 + rnd() * 56 | 0, 4 + rnd() * 56 | 0, 2 + rnd() * 4 | 0, [P.r1, P.r2, P.r3]);
   },
-  daisSide(g, gore) {                         // the dais edge: block, a steel band, a red strip of light (0.4 m)
+  daisSide(g) {                               // the dais edge: block, a steel band, a red strip of light (0.4 m)
     rect(g, 0, 0, 64, 64, P.b3); for (let x = 0; x < 64; x += 8) rect(g, x, 0, 1, 64, P.b2); noise(g, 0, 0, 64, 64, [P.b2, P.b4], 0.3);
     rect(g, 0, 0, 64, 6, P.k7); rect(g, 0, 0, 64, 1, P.k10); rect(g, 0, 50, 64, 6, P.r3); rect(g, 0, 52, 64, 2, P.r5); rect(g, 0, 60, 64, 4, P.k0);
-    if (gore) for (let i = 0; i < 7; i++) drip(g, rnd() * 64 | 0, 6, 8 + (rnd() * 30 | 0), P.r2);
   },
   gateCrypt(g) {                              // the arena gate: iron bars, two cross bars, points at the bottom (stretched to its height)
     rect(g, 0, 0, 64, 64, P.k0);
@@ -689,8 +660,6 @@ const PAINT = {
 
 };
 
-// textures with a gore twin (main.js swaps them in when GORE is on)
-export const GORE = ['wallTileK', 'wallSign', 'floorKill', 'gutter', 'tableTop', 'floorFrost', 'floorCrypt', 'floorDais', 'daisSide'];
 export function makeTextures() {
   const out = {};
   const make = (name, fn) => {
@@ -704,7 +673,6 @@ export function makeTextures() {
   };
   for (const [k, fn] of Object.entries(PAINT)) make(k, g => fn(g, false));
   make('wallCrack', g => PAINT.wallConcrete(g, true));
-  for (const k of GORE) make(k + 'Gore', g => { seed = 7 + k.length * 131; PAINT[k](g, true); });
   return out;
 }
 // metres per texture repeat [u, v]; v measured from the bottom of the face for these

@@ -40,7 +40,7 @@ export class Level {
     this._setupDoors();
     this.lights = def.lights.map(([x, y, z, r, i, col, fixture]) => ({ x, y, z, r, i, c: new THREE.Color(col), fixture }));
     this.group = new THREE.Group(); scene.add(this.group);
-    this.materials = []; this.texMats = [];       // texMats: [material, texture key], so GORE can swap textures in place
+    this.materials = [];
     this.dim = 1; this.shaft = 0;                 // dim: a light level over the whole level (the descent, the lights coming up); shaft: the lift's speed (m/s, down < 0)
     this._build();
     this._things();
@@ -206,7 +206,7 @@ export class Level {
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.idx);
       const m = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true, fog: key !== 'skyNight' });
-      this.materials.push(m); this.matByKey[key] = m; this.texMats.push([m, key]); this.group.add(new THREE.Mesh(g, m));
+      this.materials.push(m); this.matByKey[key] = m; this.group.add(new THREE.Mesh(g, m));
       if (FLOW[key]) (this.flows || (this.flows = [])).push([key, FLOW[key] / (TEX_SCALE[key] || [2])[0]]);
     }
     this._buildDoors();
@@ -219,7 +219,7 @@ export class Level {
     const lit = [0, 0, 0];
     for (const g of this.doors) {
       const key = (this.def.doorTex || {})[g.type] || DOOR_TEX[g.type], mat = new THREE.MeshBasicMaterial({ map: this.tex[key], vertexColors: true });
-      this.materials.push(mat); this.texMats.push([mat, key]);
+      this.materials.push(mat);
       g.cells.forEach((d, i) => {
         const h = d.ceil - d.floor, T = 0.22;
         const geo = new THREE.BoxGeometry(d.axis === 'x' ? 1 : T, h, d.axis === 'x' ? T : 1);
@@ -251,8 +251,6 @@ export class Level {
     }
   }
   setFlash(k) { for (const m of this.materials) m.color.setScalar((m.userData.base ?? 1) * (1 + k) * this.dim); }
-  // GORE: swap every surface's texture for the one under the same key in tex (main.js hands in the gore or clean set)
-  retexture(tex) { this.tex = tex; for (const [m, key] of this.texMats) { m.map = tex[key]; m.needsUpdate = true; } }
   // flowing liquids scroll their texture (the textures are shared, so only liquids may do this);
   // cycling zones (the firewall) go live for cycle[0] s, then rest for cycle[1] s, blinking just before they go live
   animate(dt) {

@@ -149,9 +149,9 @@ export class SpriteBaker {
     for (const k of keys) out[k].tex = tex, out[k].cols = keys.length;
     return out;
   }
-  // the Code Breaker: baked when Level 5 first loads (and again for the other GORE setting), not at boot
-  bakeBoss(M, gore) {
-    return this.bakeEnemy(bossRig(M, gore), poseBoss, { px: 160, size: 4.4, elev: 0.12, cy: 0.42,
+  // the Code Breaker: baked when Level 5 first loads, not at boot
+  bakeBoss(M) {
+    return this.bakeEnemy(bossRig(M), poseBoss, { px: 160, size: 4.4, elev: 0.12, cy: 0.42,
       frames: [['idle', 0, 1], ['walk', 0, 1], ['walk', 1, 1], ['walk', 2, 1], ['walk', 3, 1], ['windup', 0, 1], ['swing', 0, 1], ['throwWind', 0, 1], ['throw', 0, 1],
         ['slamWind', 0, 1], ['slam', 0, 1], ['roar', 0, 1], ['die', 0, 0], ['die', 1, 0], ['die', 2, 0], ['die', 3, 0]] });
   }

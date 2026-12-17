@@ -4,14 +4,13 @@
 //        -> kill floor: server racks on meat hooks, a red gutter (The Grinder on a steel table springs the west closets)
 //        -> east into the cold room (Dark Roast; the red badge springs the north closets)
 //        -> red door -> the chute, stairs down -> the gate drops shut behind you -> the arena and the Code Breaker
-//        -> when he's down the lights come up and the exit lift behind his dais opens.
-// GORE ON swaps the textures named here for their 'Gore' versions (blood in place of red coolant) and the
-// hanging servers for carcasses (see main.js and things.js). It is off by default.
+//        -> when he's down the lights come up, and a few seconds later the end text starts (main.js). The lift behind
+//        his dais stays shut: there is no way out.
 const NORTH = 0, EAST = -Math.PI / 2, WEST = Math.PI / 2, SOUTH = Math.PI;
 export default {
   id: 'e1m5', name: 'COLD STORAGE', par: 240,
   descent: { floors: 5, door: 'X' },          // the lift ride down: one step darker per floor, then door X opens
-  arena: { gate: 'G', exit: 'b' },            // gate G starts open and drops shut when you're in; b opens when the boss is down
+  arena: { gate: 'G' },                       // gate G starts open and drops shut when you're in; b, the lift behind the dais, never opens
   fog: [0x060102, 3, 34],
   triggers: [
     { pickup: 'Z', open: 'A', message: 'FRESH MEAT!' },
@@ -111,7 +110,7 @@ export default {
   // V the Code Breaker (every difficulty; he wakes only when you're in the arena)
   // h coffee, H travel mug, b beans, B bean crate, n grounds, N tin of grounds, e pods, E sleeve of pods, F French Press,
   // Z The Grinder, D Dark Roast, r red badge
-  // decorations: k a server rack on a meat hook (GORE ON: a bloody one), j a gutted tower on a hook (GORE ON: a carcass), i an empty hook
+  // decorations: k a server rack on a meat hook, j a gutted tower on a hook, i an empty hook
   things: [
     // the descent lift and the receiving bay (French Press)
     ['P', 21.5, 58.5, NORTH], ['F', 16.6, 49.2, 0], ['g', 25.5, 50.5, SOUTH], ['g', 17.5, 52.8, EAST], ['q', 29.5, 53.0, WEST],
